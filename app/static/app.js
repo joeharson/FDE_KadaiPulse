@@ -424,7 +424,13 @@
       const elCor = document.getElementById("kp-stat-corr");
       if (elAct) elAct.textContent = `${k.active_first_month} → ${k.active_latest_month}`;
       if (elTop) elTop.textContent = `${k.top20_share_pct}%`;
-      if (elCor) elCor.textContent = `r = ${c.pearson_r.toFixed(2)}`;
+      if (elCor) {
+        elCor.textContent =
+          Math.abs(c.pearson_r) < 0.15
+            ? "Visits barely follow value"
+            : `Visit-value link: ${c.pearson_r > 0 ? "positive" : "negative"}`;
+        elCor.title = `Old-log correlation across ${c.n} outlets (excl. bursts): Pearson ${c.pearson_r.toFixed(4)}, Spearman ${c.spearman_rho.toFixed(4)}`;
+      }
     } catch {}
   }
 
@@ -443,35 +449,40 @@
               <span class="bdm-name">${esc(b.bdm_name)}${pinned ? " · Last used" : ""}</span>
               <span class="bdm-meta">${esc(b.bdm_code)} · ${esc(b.territory)} · ${b.total_beat_entries} shops</span>
             </span>
-            <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
-              ${donePill}${revPill}
-              ${!donePill && !revPill ? `<span class="kp-badge kp-badge-tint">Open</span>` : ""}
-            </span>
+            ${
+              donePill || revPill
+                ? `<span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">${donePill}${revPill}</span>`
+                : ""
+            }
           </button>`;
       })
       .join("");
     elList.innerHTML = `
-      <section class="kp-welcome" aria-label="Welcome to KadaiPulse">
+      <section class="kp-welcome" aria-label="Welcome">
         <div class="kp-welcome-hero">
-          <div class="kp-welcome-brand">
-            <img src="/static/icon.svg" alt="KadaiPulse logo" width="38" height="38" style="border-radius:10px;">
-            <div>
-              <h2 class="kp-welcome-title">KadaiPulse</h2>
-              <p class="kp-eyebrow" style="margin-top:1px;">The Counter Conversation</p>
-            </div>
-          </div>
-          <p class="kp-welcome-lead">Walk into every shop knowing which accounts need attention, what was promised last time, and what to say at the counter.</p>
+          <h2 class="kp-welcome-title">Plan your shop visits in seconds</h2>
+          <p class="kp-welcome-lead">See which accounts need attention today, what was promised last time, and what to say at the counter.</p>
           <div class="kp-welcome-actions">
             <button type="button" id="btn-open-bdm002" class="kp-btn-primary">Open BDM002's beat</button>
             <a href="/live" class="kp-btn-quiet">Live board</a>
           </div>
         </div>
-        <div class="kp-steps-strip" aria-label="How a visit flows">
+      </section>
+      <section class="kp-sheet" style="margin-bottom:14px;" aria-label="How a visit flows">
+        <div class="kp-sec" style="padding:12px 16px;">
+          <p class="kp-eyebrow" style="margin:0;">How a visit flows</p>
+        </div>
+        <div class="kp-steps-strip" style="border-bottom:none;">
           <div class="kp-step-cell"><strong>1. Location</strong>Check in honestly (or mark unverifiable)</div>
           <div class="kp-step-cell"><strong>2. Conversation</strong>5-item shop checklist &amp; promise</div>
-          <div class="kp-step-cell"><strong>3. Save</strong>Auto duration, receipt &amp; next stop</div>
+          <div class="kp-step-cell"><strong>3. Save</strong>Auto timer, receipt &amp; next stop</div>
         </div>
-        <div class="kp-welcome-stats" aria-label="Live metrics from cleaned data">
+      </section>
+      <section class="kp-sheet" style="margin-bottom:14px;" aria-label="What the data shows">
+        <div class="kp-sec" style="padding:12px 16px;">
+          <p class="kp-eyebrow" style="margin:0;">What the cleaned data shows</p>
+        </div>
+        <div class="kp-welcome-stats">
           <div class="kp-wstat">
             <span class="kp-wstat-val" id="kp-stat-active">—</span>
             <span class="kp-wstat-lbl">Active shops (Feb → Jul)</span>
@@ -481,8 +492,8 @@
             <span class="kp-wstat-lbl">Top 20% revenue share</span>
           </div>
           <div class="kp-wstat">
-            <span class="kp-wstat-val" id="kp-stat-corr">—</span>
-            <span class="kp-wstat-lbl">Visits vs value (old log)</span>
+            <span class="kp-wstat-val" id="kp-stat-corr" style="font-size:15px;">—</span>
+            <span class="kp-wstat-lbl">Old log, not verified</span>
           </div>
         </div>
       </section>
