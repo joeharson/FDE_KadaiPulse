@@ -231,3 +231,6 @@ def test_qa_regression_guards() -> None:
     # DEF-06: Saved screen explicitly shows Saved under record + BDM-declared confirmation
     assert "Saved under record:" in app_js
     assert "Confirmed at counter:" in app_js
+    # DEF-07: topbar title wrapper shrinks inside flex so long names never overlap as-of badge
+    assert ".topbar-left > div" in styles
+    assert "flex: 1;" in styles
