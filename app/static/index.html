@@ -9,22 +9,29 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-left">
-      <button id="btn-back" class="icon-btn hidden" aria-label="Go back">←</button>
-      <div>
-        <h1 id="page-title" class="topbar-title">Counter Conversation</h1>
-        <p id="page-subtitle" class="topbar-sub">Tamil Nadu Field Beat</p>
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button id="btn-back" class="icon-btn hidden" type="button" aria-label="Go back">←</button>
+        <div>
+          <h1 id="page-title" class="topbar-title">Counter Conversation</h1>
+          <p id="page-subtitle" class="topbar-sub">Tamil Nadu Field Beat</p>
+        </div>
       </div>
+      <span id="asof-badge" class="asof-badge" aria-label="Data as-of date">As of —</span>
     </div>
-    <span id="asof-badge" class="asof-badge">As of —</span>
   </header>
 
-  <div id="sync-banner" class="sync-banner hidden" role="status">
-    <span id="sync-text"></span>
-    <button id="btn-sync" class="sync-btn" type="button">Sync now</button>
+  <div id="sync-banner" class="sync-banner hidden" role="status" aria-live="polite">
+    <div class="sync-inner">
+      <span id="sync-text"></span>
+      <button id="btn-sync" class="sync-btn" type="button">Sync now</button>
+    </div>
   </div>
 
-  <main id="app" class="container" aria-live="polite"></main>
+  <main id="shell" class="shell" data-view="bdms">
+    <section id="pane-list" class="pane pane-list" aria-label="Territory and beat list" aria-live="polite"></section>
+    <section id="pane-detail" class="pane pane-detail" aria-label="Outlet brief and checklist" aria-live="polite"></section>
+  </main>
 
   <footer id="sticky-footer" class="sticky-footer hidden"></footer>
 

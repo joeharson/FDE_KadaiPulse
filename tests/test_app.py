@@ -218,7 +218,7 @@ def test_qa_regression_guards() -> None:
     styles = Path("app/static/styles.css").read_text(encoding="utf-8")
     # DEF-01: stale beat search debounce is cancelled and async loadBeat guards state.view
     assert "clearTimeout(state.searchDebounce)" in app_js
-    assert 'if (state.view !== "beat"' in app_js
+    assert 'if (!keepDetail && state.view !== "beat") return;' in app_js
     # DEF-02: concise placeholder fits 360px
     assert 'placeholder="Search name, code, or type"' in app_js
     # DEF-03: opaque white sticky footer for bright-sun readability

@@ -1,6 +1,7 @@
-/* The Counter Conversation — mobile-first JS (NO service worker).
- * Offline means: an already-loaded page keeps working, and drafts + queued
- * visits persist across page reloads via localStorage.
+/* The Counter Conversation — v1.1 responsive mobile-first JS (NO service worker).
+ * Phone (<600px): single-pane unchanged.
+ * Tablet (600-1023px) & Desktop (>=1024px): two-pane (beat left, detail right).
+ * Offline means: already-loaded page keeps working; drafts & queued visits survive reload.
  */
 (function () {
   "use strict";
@@ -19,14 +20,17 @@
     beatData: null,
     includeAll: false,
     searchQuery: "",
+    selectedOutletCode: null,
     brief: null,
     draft: null,
-    savedResult: null,
     timerHandle: null,
     searchDebounce: null,
+    briefSeq: 0,
   };
 
-  const elApp = document.getElementById("app");
+  const elShell = document.getElementById("shell");
+  const elList = document.getElementById("pane-list");
+  const elDetail = document.getElementById("pane-detail");
   const elTitle = document.getElementById("page-title");
   const elSub = document.getElementById("page-subtitle");
   const elAsof = document.getElementById("asof-badge");
@@ -35,6 +39,15 @@
   const elSyncBanner = document.getElementById("sync-banner");
   const elSyncText = document.getElementById("sync-text");
   const elBtnSync = document.getElementById("btn-sync");
+
+  function isWide() {
+    return window.innerWidth >= 600;
+  }
+
+  function setView(v) {
+    state.view = v;
+    elShell.setAttribute("data-view", v);
+  }
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -102,7 +115,8 @@
   }
 
   function getOutbox() {
-    return getLS(LS_OUTBOX, []);
+    const val = getLS(LS_OUTBOX, []);
+    return Array.isArray(val) ? val : [];
   }
 
   function setOutbox(arr) {
@@ -117,7 +131,7 @@
       return;
     }
     elSyncBanner.classList.remove("hidden");
-    elSyncText.textContent = `${q.length} offline visit${q.length > 1 ? "s" : ""} waiting to sync`;
+    elSyncText.textContent = `Offline queue: ${q.length} visit${q.length > 1 ? "s" : ""} waiting to sync`;
   }
 
   async function flushOutbox() {
@@ -133,21 +147,16 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (res.ok) {
-          synced += 1;
-        } else if (res.status >= 400 && res.status < 500) {
-          remaining.push(payload);
-        } else {
-          remaining.push(payload);
-        }
+        if (res.ok) synced += 1;
+        else remaining.push(payload);
       } catch {
         remaining.push(payload);
       }
     }
     setOutbox(remaining);
     elBtnSync.disabled = false;
-    if (synced > 0 && state.view === "beat" && state.bdmCode) {
-      loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
+    if (synced > 0 && state.bdmCode && state.view !== "bdms") {
+      loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     }
   }
 
@@ -161,13 +170,20 @@
     elBack.classList.toggle("hidden", !showBack);
   }
 
-  function setFooter(html) {
-    if (!html) {
-      elFooter.classList.add("hidden");
-      elFooter.innerHTML = "";
+  function setPrimaryCta(html, onBind) {
+    const slot = elDetail.querySelector(".detail-inline-cta");
+    elFooter.innerHTML = "";
+    elFooter.classList.add("hidden");
+    if (slot) slot.innerHTML = "";
+    if (!html) return;
+
+    if (isWide() && slot) {
+      slot.innerHTML = html;
+      if (onBind) onBind(slot);
     } else {
       elFooter.classList.remove("hidden");
       elFooter.innerHTML = html;
+      if (onBind) onBind(elFooter);
     }
   }
 
@@ -176,27 +192,52 @@
       clearInterval(state.timerHandle);
       state.timerHandle = null;
     }
+  }
+
+  function stopSearchDebounce() {
     if (state.searchDebounce) {
       clearTimeout(state.searchDebounce);
       state.searchDebounce = null;
     }
   }
 
+  function renderEmptyDetail() {
+    elDetail.innerHTML = `
+      <div class="empty-detail">
+        <p class="section-label" style="color:var(--ink);">Select an outlet from the beat list</p>
+        <p class="muted" style="margin-top:6px;">Open any stop on the left to review its brief, 6-month trend, check-in status, and 5-item checklist here.</p>
+      </div>`;
+  }
+
   elBack.addEventListener("click", () => {
     stopTimer();
-    if (state.view === "beat") loadBdms();
-    else if (state.view === "brief") loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
-    else if (state.view === "visit") openBrief(state.brief.outlet.outlet_code);
-    else if (state.view === "saved") loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
+    if (state.view === "visit" && state.brief) {
+      renderBrief(state.brief, false);
+    } else if (state.view === "saved" && state.bdmCode) {
+      state.selectedOutletCode = null;
+      loadBeat(state.bdmCode, state.includeAll, state.searchQuery, false);
+    } else if (state.view === "brief" && state.bdmCode) {
+      if (isWide()) {
+        loadBdms();
+      } else {
+        loadBeat(state.bdmCode, state.includeAll, state.searchQuery, false);
+      }
+    } else if (state.view === "beat") {
+      loadBdms();
+    }
   });
 
   // ---- S1: Pick BDM ----
   async function loadBdms() {
     stopTimer();
-    state.view = "bdms";
+    stopSearchDebounce();
+    state.selectedOutletCode = null;
+    state.brief = null;
+    setView("bdms");
     setHeader("Counter Conversation", "Pick your name to open today's beat", false);
-    setFooter("");
-    elApp.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
+    setPrimaryCta("");
+    elDetail.innerHTML = "";
+    elList.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
     try {
       const res = await fetch("/api/bdms");
       if (!res.ok) throw new Error("Failed to load BDMs");
@@ -205,7 +246,13 @@
       elAsof.textContent = `As of ${state.asOfDate}`;
       renderBdms(data.bdms);
     } catch {
-      elApp.innerHTML = `<div class="banner banner-red"><strong>Cannot reach server.</strong> Check connection and reload.</div>`;
+      elList.innerHTML = `
+        <div class="banner banner-red">
+          <strong>Cannot reach server.</strong> Check connection and try again.
+          <button id="btn-retry-bdms" class="btn btn-secondary mt-8" type="button">Retry</button>
+        </div>`;
+      const rb = document.getElementById("btn-retry-bdms");
+      if (rb) rb.addEventListener("click", loadBdms);
     }
   }
 
@@ -230,32 +277,36 @@
           </button>`;
       })
       .join("");
-    elApp.innerHTML = `
+    elList.innerHTML = `
       <div class="card">
         <p class="section-label">Who is on the beat today?</p>
         <p class="hint">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in historical logs).</p>
       </div>
       <div class="bdm-grid">${cards}</div>
     `;
-    elApp.querySelectorAll("[data-bdm]").forEach((btn) => {
+    elList.querySelectorAll("[data-bdm]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const code = btn.getAttribute("data-bdm");
         setLS(LS_BDM, code);
         state.includeAll = false;
         state.searchQuery = "";
-        loadBeat(code, false, "");
+        state.selectedOutletCode = null;
+        loadBeat(code, false, "", false);
       });
     });
   }
 
   // ---- S2: Today's Beat ----
-  async function loadBeat(bdmCode, includeAll = false, q = "") {
-    stopTimer();
-    state.view = "beat";
+  async function loadBeat(bdmCode, includeAll = false, q = "", keepDetail = false) {
+    if (!keepDetail) {
+      stopTimer();
+      setView("beat");
+      setPrimaryCta("");
+      renderEmptyDetail();
+    }
     state.bdmCode = bdmCode;
     state.includeAll = includeAll;
     state.searchQuery = q;
-    setFooter("");
 
     const qs = new URLSearchParams({
       limit: "7",
@@ -266,33 +317,37 @@
       const res = await fetch(`/api/bdms/${encodeURIComponent(bdmCode)}/beat?${qs.toString()}`);
       if (!res.ok) throw new Error("beat failed");
       const data = await res.json();
-      if (state.view !== "beat" || state.bdmCode !== bdmCode) return;
+      if (state.bdmCode !== bdmCode || state.view === "bdms") return;
+      if (!keepDetail && state.view !== "beat") return;
       state.asOfDate = data.as_of_date;
       state.bdmInfo = data.bdm;
       state.beatData = data;
       if (!q && !includeAll) setLS(LS_BEAT(bdmCode), data);
-      renderBeat(data, false);
+      renderBeat(data, false, keepDetail);
     } catch {
-      if (state.view !== "beat" || state.bdmCode !== bdmCode) return;
+      if (state.bdmCode !== bdmCode || state.view === "bdms") return;
+      if (!keepDetail && state.view !== "beat") return;
       const cached = getLS(LS_BEAT(bdmCode));
       if (cached) {
         state.beatData = cached;
         state.bdmInfo = cached.bdm;
-        renderBeat(cached, true);
+        renderBeat(cached, true, keepDetail);
       } else {
-        elApp.innerHTML = `<div class="banner banner-red">Offline and no cached beat found for ${esc(bdmCode)}.</div>`;
+        elList.innerHTML = `<div class="banner banner-red">Offline and no cached beat found for ${esc(bdmCode)}.</div>`;
       }
     }
   }
 
-  function renderBeat(data, fromCache) {
-    setHeader(
-      `${data.bdm.bdm_name} · ${data.bdm.territory}`,
-      data.include_all
-        ? `Showing ${data.showing_count} of ${data.total_in_territory} outlets`
-        : `Today's Top ${data.showing_count} of ${data.total_in_territory}`,
-      true
-    );
+  function renderBeat(data, fromCache, keepDetail = false) {
+    if (!keepDetail || state.view === "beat") {
+      setHeader(
+        `${data.bdm.bdm_name} · ${data.bdm.territory}`,
+        data.include_all
+          ? `Showing ${data.showing_count} of ${data.total_in_territory} outlets`
+          : `Today's Top ${data.showing_count} of ${data.total_in_territory}`,
+        true
+      );
+    }
 
     const outboxCodes = new Set(getOutbox().filter((x) => x.bdm_code === data.bdm.bdm_code).map((x) => x.outlet_code));
 
@@ -312,10 +367,11 @@
           statusCls = "status-revisit";
           statusPill = `<span class="pill pill-amber">Revisit</span>`;
         }
+        const selectedCls = state.selectedOutletCode === o.outlet_code ? "selected" : "";
         const pairHtml = o.pair_display_note ? `<div class="pair-note">⚠ ${esc(o.pair_display_note)}</div>` : "";
         const noGpsPill = o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS</span>` : "";
         return `
-          <button class="beat-card ${statusCls}" data-outlet="${esc(o.outlet_code)}" type="button">
+          <button class="beat-card ${statusCls} ${selectedCls}" data-outlet="${esc(o.outlet_code)}" type="button">
             <div class="card-top">
               <p class="outlet-title">#${o.rank_in_bdm} · ${esc(o.outlet_name)}</p>
               <span class="score-num">${Number(o.priority_score).toFixed(1)}</span>
@@ -340,32 +396,41 @@
       ? `<button id="btn-show-all" class="btn btn-secondary mt-8" type="button">Show all ${data.total_in_territory} outlets</button>`
       : `<button id="btn-show-top" class="btn btn-secondary mt-8" type="button">Back to Top 7</button>`;
 
-    elApp.innerHTML = `
+    elList.innerHTML = `
       ${cacheBanner}
       <div class="card" style="padding:10px;">
-        <input id="beat-search" class="search-input" type="search" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
+        <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
       </div>
       ${cards || `<div class="card"><p class="muted">No outlets matched your search.</p></div>`}
       ${toggleBtn}
     `;
 
-    elApp.querySelectorAll("[data-outlet]").forEach((btn) => {
-      btn.addEventListener("click", () => openBrief(btn.getAttribute("data-outlet")));
+    elList.querySelectorAll("[data-outlet]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopSearchDebounce();
+        openBrief(btn.getAttribute("data-outlet"));
+      });
     });
 
     const inp = document.getElementById("beat-search");
     inp.addEventListener("input", () => {
-      if (state.searchDebounce) clearTimeout(state.searchDebounce);
+      stopSearchDebounce();
       state.searchDebounce = setTimeout(() => {
         state.searchDebounce = null;
-        if (state.view === "beat") loadBeat(state.bdmCode, state.includeAll, inp.value.trim());
+        if (state.view !== "bdms") loadBeat(state.bdmCode, state.includeAll, inp.value.trim(), isWide() && state.selectedOutletCode != null);
       }, 260);
     });
 
     const btnAll = document.getElementById("btn-show-all");
-    if (btnAll) btnAll.addEventListener("click", () => loadBeat(state.bdmCode, true, ""));
+    if (btnAll) btnAll.addEventListener("click", () => loadBeat(state.bdmCode, true, "", isWide() && state.selectedOutletCode != null));
     const btnTop = document.getElementById("btn-show-top");
-    if (btnTop) btnTop.addEventListener("click", () => loadBeat(state.bdmCode, false, ""));
+    if (btnTop) btnTop.addEventListener("click", () => loadBeat(state.bdmCode, false, "", isWide() && state.selectedOutletCode != null));
+  }
+
+  function highlightSelectedCard() {
+    elList.querySelectorAll("[data-outlet]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.getAttribute("data-outlet") === state.selectedOutletCode);
+    });
   }
 
   // ---- SVG 6-mo Billing Sparkline ----
@@ -385,39 +450,52 @@
         return `
           <rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}"/>
           <text x="${cx.toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${r.units > 0 ? r.units + "u" : "0"}</text>
-          <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="#475569">${mo}</text>
+          <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="#334155">${mo}</text>
         `;
       })
       .join("");
-    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="112" aria-label="6-month billing units chart">${bars}</svg>`;
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="112" role="img" aria-label="6-month billing units chart">${bars}</svg>`;
   }
 
   // ---- S3: Outlet Brief ----
   async function openBrief(outletCode) {
     stopTimer();
-    state.view = "brief";
-    elApp.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
+    stopSearchDebounce();
+    state.selectedOutletCode = outletCode;
+    highlightSelectedCard();
+    setView("brief");
+    const seq = ++state.briefSeq;
+    elDetail.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
+    setPrimaryCta("");
     try {
       const res = await fetch(`/api/outlets/${encodeURIComponent(outletCode)}/brief`);
       if (!res.ok) throw new Error("brief failed");
       const data = await res.json();
+      if (seq !== state.briefSeq) return;
       state.asOfDate = data.as_of_date;
       state.brief = data;
       setLS(LS_BRIEF(outletCode), data);
       renderBrief(data, false);
     } catch {
+      if (seq !== state.briefSeq) return;
       const cached = getLS(LS_BRIEF(outletCode));
       if (cached) {
         state.brief = cached;
         renderBrief(cached, true);
       } else {
-        elApp.innerHTML = `<div class="banner banner-red">Offline and no cached brief for ${esc(outletCode)}.</div>`;
-        setFooter("");
+        elDetail.innerHTML = `
+          <div class="banner banner-red">
+            <strong>Offline</strong> and no cached brief for ${esc(outletCode)}.
+            <button id="btn-retry-brief" class="btn btn-secondary mt-8" type="button">Retry</button>
+          </div>`;
+        const rb = document.getElementById("btn-retry-brief");
+        if (rb) rb.addEventListener("click", () => openBrief(outletCode));
       }
     }
   }
 
   function renderBrief(data, fromCache) {
+    setView("brief");
     const o = data.outlet;
     setHeader(o.outlet_name, `${o.outlet_code} · ${o.type} · ${o.town}`, true);
 
@@ -457,7 +535,7 @@
       ? `<div class="banner banner-amber"><strong>Offline mode:</strong> showing cached brief.</div>`
       : "";
 
-    elApp.innerHTML = `
+    elDetail.innerHTML = `
       ${cacheBanner}
       ${pairHtml}
       ${mismatchHtml}
@@ -496,17 +574,23 @@
       </div>
 
       ${lvHtml}
+      <div class="detail-inline-cta"></div>
     `;
 
     const existingDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
     const btnLabel = existingDraft ? "Resume Check-In (Draft Saved)" : "Start Check-In";
-    setFooter(`<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`);
-    document.getElementById("btn-start-visit").addEventListener("click", () => openVisit(data));
+    setPrimaryCta(
+      `<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`,
+      (root) => {
+        const b = root.querySelector("#btn-start-visit");
+        if (b) b.addEventListener("click", () => openVisit(data));
+      }
+    );
   }
 
   // ---- S4: Check-In + 5-item Checklist ----
   function openVisit(brief) {
-    state.view = "visit";
+    setView("visit");
     const o = brief.outlet;
     const key = LS_DRAFT(state.bdmCode, o.outlet_code);
     let draft = getLS(key);
@@ -521,7 +605,7 @@
         user_lng: null,
         gps_accuracy_m: null,
         gps_error: null,
-        gps_state: "idle", // idle | fetching | ok | error
+        gps_state: "idle",
         confirmed_outlet_ref: "",
         checklist: {},
         collected_amount_rs: "",
@@ -533,7 +617,7 @@
     state.draft = draft;
     renderVisit(brief, draft);
     if (draft.gps_state === "idle" && o.coords_flag === "valid") {
-      captureGps();
+      captureGps(false);
     }
   }
 
@@ -644,6 +728,7 @@
 
   function renderVisit(brief, draft) {
     stopTimer();
+    setView("visit");
     const o = brief.outlet;
     setHeader(o.outlet_name, `${o.outlet_code} · Timer running`, true);
 
@@ -662,7 +747,7 @@
 
     const gpsRetryBtn =
       o.coords_flag === "valid"
-        ? `<button type="button" id="btn-retry-gps" class="btn btn-secondary mt-8" style="min-height:44px;font-size:14px;">Refresh GPS reading</button>`
+        ? `<button type="button" id="btn-retry-gps" class="btn btn-secondary mt-8" style="min-height:48px;font-size:14px;">Refresh GPS reading</button>`
         : "";
 
     const isQuickExit = draft.outcome_status !== "completed";
@@ -671,11 +756,11 @@
       ? `<div class="card">
            <p class="section-label">Quick attempt note (optional)</p>
            <p class="hint">This counts as an attempt. The shop stays in today's beat marked <strong>Revisit</strong>.</p>
-           <input id="quick-note" class="text-input" type="text" placeholder="e.g. Owner back at 5 pm" value="${esc(draft.checklist.quick_note || "")}">
+           <input id="quick-note" class="text-input" type="text" aria-label="Quick attempt note" placeholder="e.g. Owner back at 5 pm" value="${esc(draft.checklist.quick_note || "")}">
          </div>`
       : brief.checklist.map((item) => renderChecklistItem(item, draft)).join("");
 
-    elApp.innerHTML = `
+    elDetail.innerHTML = `
       <div class="banner ${preview.cls}">
         <div class="inline-row">
           <strong>Check-in: ${esc(preview.badge)}</strong>
@@ -696,10 +781,10 @@
       </div>
 
       ${checklistHtml}
+      <div class="detail-inline-cta"></div>
     `;
 
-    // Live timer
-    const timerEl = document.getElementById("live-timer");
+    const timerEl = elDetail.querySelector("#live-timer");
     const tick = () => {
       const elapsed = (Date.now() - new Date(draft.started_at).getTime()) / 1000;
       if (timerEl) timerEl.textContent = formatDuration(elapsed);
@@ -707,11 +792,10 @@
     tick();
     state.timerHandle = setInterval(tick, 1000);
 
-    // Wire events
-    const retryBtn = document.getElementById("btn-retry-gps");
+    const retryBtn = elDetail.querySelector("#btn-retry-gps");
     if (retryBtn) retryBtn.addEventListener("click", () => captureGps(true));
 
-    elApp.querySelectorAll("[data-confirm]").forEach((b) => {
+    elDetail.querySelectorAll("[data-confirm]").forEach((b) => {
       b.addEventListener("click", () => {
         draft.confirmed_outlet_ref = b.getAttribute("data-confirm");
         saveDraft();
@@ -719,7 +803,7 @@
       });
     });
 
-    elApp.querySelectorAll("[data-outcome]").forEach((b) => {
+    elDetail.querySelectorAll("[data-outcome]").forEach((b) => {
       b.addEventListener("click", () => {
         draft.outcome_status = b.getAttribute("data-outcome");
         saveDraft();
@@ -727,7 +811,7 @@
       });
     });
 
-    const quickNote = document.getElementById("quick-note");
+    const quickNote = elDetail.querySelector("#quick-note");
     if (quickNote) {
       quickNote.addEventListener("input", () => {
         draft.checklist.quick_note = quickNote.value;
@@ -735,7 +819,7 @@
       });
     }
 
-    elApp.querySelectorAll("[data-chip-item]").forEach((b) => {
+    elDetail.querySelectorAll("[data-chip-item]").forEach((b) => {
       b.addEventListener("click", () => {
         const id = b.getAttribute("data-chip-item");
         const val = b.getAttribute("data-val");
@@ -748,7 +832,7 @@
       });
     });
 
-    elApp.querySelectorAll("[data-note-item]").forEach((inp) => {
+    elDetail.querySelectorAll("[data-note-item]").forEach((inp) => {
       inp.addEventListener("input", () => {
         const id = inp.getAttribute("data-note-item");
         if (!draft.checklist[id] || typeof draft.checklist[id] !== "object") {
@@ -759,7 +843,7 @@
       });
     });
 
-    const colInp = document.getElementById("inp-collected");
+    const colInp = elDetail.querySelector("#inp-collected");
     if (colInp) {
       colInp.addEventListener("input", () => {
         draft.collected_amount_rs = colInp.value;
@@ -767,7 +851,7 @@
       });
     }
 
-    const unitsInp = document.getElementById("inp-order-units");
+    const unitsInp = elDetail.querySelector("#inp-order-units");
     if (unitsInp) {
       unitsInp.addEventListener("input", () => {
         draft.next_order_units = unitsInp.value;
@@ -775,7 +859,7 @@
       });
     }
 
-    elApp.querySelectorAll("[data-quick-unit]").forEach((b) => {
+    elDetail.querySelectorAll("[data-quick-unit]").forEach((b) => {
       b.addEventListener("click", () => {
         draft.next_order_units = b.getAttribute("data-quick-unit");
         saveDraft();
@@ -783,7 +867,7 @@
       });
     });
 
-    elApp.querySelectorAll("[data-tier]").forEach((b) => {
+    elDetail.querySelectorAll("[data-tier]").forEach((b) => {
       b.addEventListener("click", () => {
         draft.next_order_tier = b.getAttribute("data-tier");
         saveDraft();
@@ -791,8 +875,13 @@
       });
     });
 
-    setFooter(`<button id="btn-save-visit" class="btn btn-primary" type="button">Save Visit</button>`);
-    document.getElementById("btn-save-visit").addEventListener("click", submitVisit);
+    setPrimaryCta(
+      `<button id="btn-save-visit" class="btn btn-primary" type="button">Save Visit</button>`,
+      (root) => {
+        const b = root.querySelector("#btn-save-visit");
+        if (b) b.addEventListener("click", submitVisit);
+      }
+    );
   }
 
   function renderChecklistItem(item, draft) {
@@ -806,7 +895,7 @@
         .join("");
       const note =
         item.kind === "chips_note"
-          ? `<input class="text-input mt-8" type="text" data-note-item="${esc(item.id)}" placeholder="${esc(item.note_placeholder || "Note")}" value="${esc(valObj.note || "")}">`
+          ? `<input class="text-input mt-8" type="text" aria-label="${esc(item.label)} note" data-note-item="${esc(item.id)}" placeholder="${esc(item.note_placeholder || "Note")}" value="${esc(valObj.note || "")}">`
           : "";
       return `<div class="card"><p class="section-label">${esc(item.label)}</p><div class="chips">${chips}</div>${note}</div>`;
     }
@@ -815,7 +904,7 @@
         <div class="card">
           <p class="section-label">${esc(item.label)}</p>
           <p class="hint">${esc(item.hint || "")}</p>
-          <input id="inp-collected" class="num-input" type="number" min="0" inputmode="numeric" placeholder="${esc(item.placeholder || "0")}" value="${esc(draft.collected_amount_rs)}">
+          <input id="inp-collected" class="num-input" type="number" min="0" inputmode="numeric" aria-label="Payment collected today in rupees" placeholder="${esc(item.placeholder || "0")}" value="${esc(draft.collected_amount_rs)}">
         </div>`;
     }
     if (item.kind === "order_units") {
@@ -835,7 +924,7 @@
         <div class="card">
           <p class="section-label">${esc(item.label)}</p>
           <div class="chips">${quick}</div>
-          <input id="inp-order-units" class="num-input mt-8" type="number" min="0" inputmode="numeric" placeholder="Or type units" value="${esc(draft.next_order_units)}">
+          <input id="inp-order-units" class="num-input mt-8" type="number" min="0" inputmode="numeric" aria-label="Next order units" placeholder="Or type units" value="${esc(draft.next_order_units)}">
           <div class="chips mt-8">${tiers}</div>
         </div>`;
     }
@@ -849,6 +938,7 @@
 
     if (o.is_ambiguous_listing && !draft.confirmed_outlet_ref) {
       alert("Please tap one of the outlet name buttons at the top to confirm which listing you visited (saved as BDM-declared).");
+      elDetail.scrollTop = 0;
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -863,7 +953,6 @@
         ? Math.max(0, parseInt(draft.next_order_units, 10) || 0)
         : null;
 
-    // Build compact max-5-item checklist payload
     const checklistPayload = {};
     if (draft.outcome_status === "completed") {
       brief.checklist.forEach((it) => {
@@ -894,11 +983,10 @@
       saved_offline: false,
     };
 
-    const btnSave = document.getElementById("btn-save-visit");
-    if (btnSave) {
-      btnSave.disabled = true;
-      btnSave.textContent = "Saving…";
-    }
+    document.querySelectorAll("#btn-save-visit").forEach((b) => {
+      b.disabled = true;
+      b.textContent = "Saving…";
+    });
 
     try {
       const res = await fetch("/api/visits", {
@@ -909,16 +997,17 @@
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: "Server error" }));
         alert(err.detail || "Could not save visit");
-        if (btnSave) {
-          btnSave.disabled = false;
-          btnSave.textContent = "Save Visit";
-        }
+        document.querySelectorAll("#btn-save-visit").forEach((b) => {
+          b.disabled = false;
+          b.textContent = "Save Visit";
+        });
         return;
       }
       const data = await res.json();
       delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
       stopTimer();
       renderSaved(data.visit, false, o);
+      if (isWide() && state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     } catch {
       payload.saved_offline = true;
       const q = getOutbox();
@@ -948,12 +1037,13 @@
         true,
         o
       );
+      if (isWide() && state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     }
   }
 
   // ---- S5: Saved & Next Stop ----
   function renderSaved(visit, offlineQueued, outlet) {
-    state.view = "saved";
+    setView("saved");
     setHeader("Visit Saved", `${outlet.outlet_name} (${outlet.outlet_code})`, true);
 
     const outcomePill =
@@ -965,16 +1055,16 @@
       ? `<div class="banner banner-amber"><strong>Saved offline.</strong> Queued safely on this phone and will sync automatically when network returns.</div>`
       : `<div class="banner banner-green"><strong>Saved to server.</strong> Duration computed automatically from start to save.</div>`;
 
+    const refBanner = visit.confirmed_outlet_ref
+      ? `<div class="banner banner-amber"><strong>Saved under record:</strong> <code>${esc(outlet.outlet_code)}</code><br><strong>Confirmed at counter:</strong> ${esc(visit.confirmed_outlet_ref)} (<em>${esc(visit.confirmation_source || "BDM-declared")}</em>)</div>`
+      : "";
+
     const nextStop = findNextOutlet(outlet.outlet_code);
     const nextBtn = nextStop
       ? `<button id="btn-next-stop" class="btn btn-primary" type="button">Next Stop: #${nextStop.rank_in_bdm} ${esc(nextStop.outlet_name)}</button>`
       : `<button id="btn-back-beat" class="btn btn-primary" type="button">Back to Today's Beat</button>`;
 
-    const refBanner = visit.confirmed_outlet_ref
-      ? `<div class="banner banner-amber"><strong>Saved under record:</strong> <code>${esc(outlet.outlet_code)}</code><br><strong>Confirmed at counter:</strong> ${esc(visit.confirmed_outlet_ref)} (<em>${esc(visit.confirmation_source || "BDM-declared")}</em>)</div>`
-      : "";
-
-    elApp.innerHTML = `
+    elDetail.innerHTML = `
       ${syncHtml}
       ${refBanner}
       <div class="card">
@@ -997,14 +1087,16 @@
       <div class="row-gap">
         <button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button>
       </div>
+      <div class="detail-inline-cta"></div>
     `;
 
-    setFooter(nextBtn);
-    const nb = document.getElementById("btn-next-stop");
-    if (nb && nextStop) nb.addEventListener("click", () => openBrief(nextStop.outlet_code));
-    const bb = document.getElementById("btn-back-beat");
-    if (bb) bb.addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, ""));
-    document.getElementById("btn-back-beat-2").addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, ""));
+    setPrimaryCta(nextBtn, (root) => {
+      const nb = root.querySelector("#btn-next-stop");
+      if (nb && nextStop) nb.addEventListener("click", () => openBrief(nextStop.outlet_code));
+      const bb = root.querySelector("#btn-back-beat");
+      if (bb) bb.addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, "", false));
+    });
+    elDetail.querySelector("#btn-back-beat-2").addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, "", false));
   }
 
   function findNextOutlet(currentCode) {
