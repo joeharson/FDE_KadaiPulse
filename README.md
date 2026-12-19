@@ -1,0 +1,155 @@
+# The Counter Conversation
+
+A mobile-first web app for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, and what happened last time** — then captures a quick, honest check-in and a 5-item checklist specific to that shop type.
+
+---
+
+## How to Run
+
+**Requirements:** Python 3.12+ (uses only `fastapi`, `uvicorn`, `pydantic`, plus `pytest` and `httpx` for tests — no Node.js, no database server, no API keys).
+
+```bash
+python run.py
+```
+
+`run.py` automatically installs missing dependencies from `requirements.txt`, cleans `data/raw/` into `data/clean/` if missing, computes outlet scores if missing, seeds `data/app.db`, and starts the server.
+
+- **Open in browser:** `http://127.0.0.1:8000` (use a narrow mobile viewport such as `360×640` or `360×800`).
+- **Optional flags:**
+  - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — shown in the top-right header badge.
+  - `--port 8000` (also via `PORT` env var)
+  - `--host 0.0.0.0`
+  - `--seed-only` — build cleaned CSVs and seed `data/app.db` without starting the server.
+  - `--skip-install` — skip the `pip install` check.
+  - `--force-rebuild` — re-run cleaning, scoring, and re-seed reference tables (preserves `new_visits`).
+- **Docker:** A `Dockerfile` is included (`docker build -t counter-conv . && docker run -p 8000:8000 counter-conv`), **but Docker is not installed on the build machine, so it is untested.**
+
+> **Important — browser geolocation rule:** Modern browsers allow GPS only on **`localhost` / `127.0.0.1` or HTTPS**. Opening this app over a LAN IP on plain `http://192.168.x.x:8000` disables browser geolocation and marks every coordinate-based check-in as **`unverifiable`**.  
+> **How to test GPS locally in Chrome:** Open DevTools (`F12`) → **`⋮` Menu → More tools → Sensors** → set **Location** to a custom latitude/longitude (e.g., `10.74378, 79.137785` for `OA0662` in Thanjavur) or choose **Location unavailable** to test GPS failure.
+
+---
+
+## Tested
+
+- **Automated tests (`pytest -v`):** **19 passed, 0 failed** in `4.05s` (data cleaning rules, scoring & total beat value == `Rs 2,000,369,000`, all 44 `location_ambiguous` outlets, GPS thresholds, FastAPI endpoints, idempotency, `Revisit`, `BDM-declared`, and regression guards for all 7 Phase 5 defects). *(2 harmless Starlette `httpx` deprecation warnings.)*
+- **Mobile browser QA (`scripts/qa_browser.py`):** **36 passed, 0 failed**, `0` console errors, `0` uncaught exceptions, `0` horizontal overflows (`scrollWidth == 360`) across **18 PNG screenshots** in `qa_screenshots/` using headless `chromium-1148` at **360×640** (`deviceScaleFactor=2`). Covers `V00002`/`OA0662`, `OA0011` (no phone), `OA0006` (no GPS), `OA0329`/`OA0801` (no-GPS duplicate), `OA0812`/`OA0169` (`0.0 m` pair), `OA0280`/`OA0620` (Erode `45.3 m`), `OA0815`/`OA0234` (both-billed folded pair), GPS denied, accuracy `>100 m` (`±145 m`), distance `>250 m` (`~445 m`), reload mid-checklist draft restore, offline save + reconnect sync (`1` row), double-tap Save (`1` row), 78-char title stress, and `AS_OF_DATE=2026-06-30` override. Full list in `QA-LOG.md`.
+- **Fresh-run startup timing (with `data/clean/` deleted so everything rebuilt from `data/raw/`):**
+  - Export extract (`git archive HEAD`): `0.33s`
+  - Virtualenv creation (`--system-site-packages`): `12.08s`
+  - `run.py --skip-install` (clean + score + seed + start server) → `/api/health` `200`: **`2.27s`**
+  - **Total:** **`14.69s`**
+  - *Note plainly:* Local `git clone .` hit a Windows sandbox `msys-2.0.dll` error (`0xC0000022`) and the sandbox has no internet access, so this run used **`git archive` + `--system-site-packages` + `--skip-install`**.
+  - **Fresh-clone timing on a clean machine (fill in after your own test):** `___ seconds`
+- **Docker:** **Not tested** (Docker is not installed in the test environment).
+
+---
+
+## What I Built and Why
+
+**The problem in the business's terms:** Twelve field reps cover ~820 outlets across Tamil Nadu, yet active billing outlets fell **38.9%** from **457** (Feb 2026) to **279** (Jul 2026) while total revenue stayed roughly flat (**Rs 35.27 Cr → Rs 33.27 Cr**; **Rs 200.04 Cr** total over 6 months). Managers don't trust the current visit log — and reps log badly when logging only serves a manager's audit sheet and gives them nothing useful at the counter.
+
+**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) with one plain-language opening line per shop → open the Outlet Brief (owner, tap-to-call, credit terms, 6-month chart, last visit) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** → save with **app-computed duration** (never typed) and tap straight into the next stop.
+
+**Options rejected:**
+- **Manager visit-audit dashboard:** Gives the BDM zero counter value; invites more bad data entry.
+- **Route / map optimiser:** **108** outlets lack coordinates, and grouping pins doesn't fix untrusted counter conversations.
+
+---
+
+## Data Findings (Verified Counts Only)
+
+All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts/verify_edits.py`, `scripts/verify_phase2_fixes.py`, and `scripts/clean_data.py` run on untouched `data/raw/`.
+
+- **Raw files (zero rows dropped or merged):** `bdms.csv` (**12**), `outlets.csv` (**820**), `billing-monthly.csv` (**2,142**, incl. **41** zero-unit/zero-value rows), `visit-log.csv` (**5,904**).
+- **Visits don't track revenue (`rho ≈ 0`):** Across all 820 outlets, visit count vs 6-month value is **r = -0.0656 / rho = -0.0190** raw, and **r = -0.0227 / rho = +0.0315** excluding the 260 burst visits (billed 492 outlets: **r = -0.0562 / rho = -0.0474**). Example: `OA0708` (Karur, **Rs 2.18 Cr**) received **1** visit in 90 days; Rs 0 outlet `OA0717` received **21** non-burst visits.
+- **Duration is unreliable everywhere — not just on closed visits:** Visits marked `"shop closed"` or `"owner not available"` report `>=20 min` on **392 / 787 (49.8%)** non-blank rows — virtually identical to **all other visits (`2,142 / 4,306 = 49.7%`)**. Duration was excluded from scoring.
+- **260 off-territory burst visits:** **20** outlets received **exactly 13 visits** from an out-of-territory BDM (**260** of **286** off-territory visits = **90.9%**); **17 of 20** billed Rs 0 and **3** billed Rs 68,000. All 260 are kept in `visits_clean.csv` and **excluded from recency/effort features**. Excluding them makes Territory vs modal visiting BDM agree **819 / 819 (100%)**.
+- **22 duplicate / nearby pairs (44 unique outlets — `location_ambiguous`):**
+  - **20** exact `0.0 m` same-owner coordinate pairs (**40** outlets; 10 carry active billing on the `OA0798..OA0820` tail code).
+  - **1** distinct nearby Erode pair (`OA0280` / `OA0620`, **45.3 m**, **2** outlets).
+  - **1** no-coordinate **normalised name + phone** pair (`OA0329` / `OA0801`, `Sangeetha Digital`, Madurai, **2** outlets) — GPS alone cannot find this one.
+  - Zero rows merged. The **21** duplicate pairs fold into **799** beat entries; for the **4** pairs where both codes billed (`OA0806`/`OA0007`, `OA0815`/`OA0234`, `OA0471`/`OA0810`, `OA0816`/`OA0492`), both are summed on the primary beat row so **total beat value = `Rs 2,000,369,000` (Rs 200.04 Cr exact)**. *(Two additional no-coord tail outlets share name + owner with different phones: `OA0800`/`OA0407` Salem and `OA0814`/`OA0717` Tirunelveli — noted, not folded.)*
+- **The brief's "three outlets share a wall in Madurai" was NOT reproduced:** Zero 3-clusters exist at 50 m (or 100 m) anywhere in Tamil Nadu. Madurai has **2 pairs of 2** at `0.0 m` (`OA0099`/`OA0818`, `OA0169`/`OA0812`), and **0** of Madurai's 12 no-coordinate outlets share an owner, phone, or base name with them.
+- **Owner name is not unique:** Only **199** unique owner names exist across **820** outlets (**185** repeat; **89** repeat in the same town; `Ravi Krishnan` appears on **6 outlets across 4 towns**). That is why ambiguous check-ins confirm by **outlet name and code**, never owner name.
+- **Visit dates are May–Jul 2026 (not Jan–Dec):** Across 4,155 slash-formatted visit dates, `first > 12` = **2,464** and `second > 12` = **0** (proving `DD/MM/YYYY`). All **5,904** visits fall in `2026-05` (1,987), `2026-06` (1,960), and `2026-07` (1,957). **1,508** distinct `day<=12, month<=12` rows stay flagged `visit_date_ambiguous=1`.
+- **Other headline checks:** **40** raw town strings → **12** canonical territories (incl. `Mdu`, `Tanjore`, `Nellai`, `Cbe`, `Tiruchirappalli`). **274** outlets (**33.4%**) have a `Status` contradicting actual billing (positive-unit July billing: `Active` **34.4%**, `Inactive` **32.9%**, `Hold` **38.0%**). **89** outlets lack a valid phone (`57` blank, `32` `"0"`). **108** lack coordinates. **108** lack Credit Days. Top **20%** of billing outlets (**98** shops) drive **70.1%** of revenue. **311** never-billed entries score `0.0` at the bottom of the 799-entry beat.
+
+---
+
+## The Score (and Honest Benchmark)
+
+**Formula:** `priority_score = 100 × value_at_stake × lapse_risk × neglect_factor` (calculated in `scripts/build_features_and_score.py`, no ML runtime).
+
+**What it is:** A **value-at-stake prioritiser, NOT a churn predictor.**
+
+**Headline backtest — May-active outlets only (`n=314`, 73 dropped `>=50%` or stopped in Jun–Jul, `23.2%` base rate, `Rs 6.80 Cr` lost revenue; 12-fold Leave-One-Territory-Out CV, May-as-of features only):**
+
+| Method | Hits / 60 | P@5 | P@10 | AUC | Lost Rev Captured (Top 5/BDM) |
+|---|---:|---:|---:|---:|---:|
+| **Value-only (`total_val_f`)** | 6 / 60 | 0.100 | 0.108 | 0.267 | **46.5%** |
+| **Baseline (`value × lapse × neglect`)** | 5 / 60 | 0.083 | 0.117 | 0.308 | **36.7%** |
+| Logistic (`p_lr × value`) | 6 / 60 | 0.100 | 0.100 | 0.289 | 33.1% |
+| Random top-5 (1,000 draws) | — | 0.231 | — | 0.500 | 18.8% |
+| Last-month-drop-only (`-mom`) | 15 / 60 | 0.250 | 0.200 | 0.518 | 16.8% |
+| Logistic (`p_lr` only) | **25 / 60** | **0.417** | **0.392** | **0.714** | 6.9% |
+
+- **`value-only` (`46.5%`) beat the baseline (`36.7%`) on lost-revenue captured.**
+- **5 vs 6 hits out of 60** is within noise; baseline's `P@5` (`0.083`) is below the `0.232` random base rate.
+- **Logistic (`p_lr` alone)** predicts drops far better (`25/60`, `AUC 0.714`) **but selects tiny shops** (`6.9%` revenue captured).
+- **Why the baseline ships anyway (no weights re-tuned):** Its one-line reasons give the BDM **something concrete to say at the counter** (`"Orders dropped 74% vs last month"`, `"only 1 visit in 90 days"`, `"missed orders since 2026-03"`), and it is near-tied with `logistic × value` (`36.7%` vs `33.1%`) with zero ML dependencies.
+
+---
+
+## Assumptions
+
+- **Dates:** Slash-formatted dates parsed as `DD/MM/YYYY` based on data evidence (`first > 12`: 2,464 visits / 273 outlets; `second > 12`: 0 in both files). Ambiguous rows keep an explicit flag.
+- **Credit Days:** `COD` maps to **`0` credit days** (flagged `cod_mapped_to_0`). Blanks (**108** outlets) are **never imputed** — shown as `"Not recorded — confirm with owner"`.
+- **Outlet-to-BDM mapping:** Derived from **normalised `Town` → `bdms.Territory`** (covers all 820 outlets; agrees 819/819 with visit history once the 260 off-territory bursts are excluded).
+- **As-of date:** Defaults to **`2026-07-31`** (latest billing month), configurable via `--as-of-date` / `AS_OF_DATE`.
+- **GPS check-in constants (`app/config.py`):** `GPS_VERIFIED_RADIUS_M = 150`, `GPS_MAX_RADIUS_M = 250`, `GPS_MAX_ACCURACY_M = 100`, `NEIGHBOUR_RADIUS_M = 50`.
+- **Closed / owner-not-available attempts:** Count as an attempt; the outlet stays in today's beat marked **`Revisit`**.
+- **Ambiguous confirmations:** 2-button tap showing both outlet names and codes, saved as **`BDM-declared`**.
+
+---
+
+## What I Left Out and Why
+
+| Left out | Why |
+|---|---|
+| **Manager dashboard / visit-quality page** | Build for the BDM first; surveillance screens hurt field adoption. Saved SQLite rows (`new_visits`) are query-ready later. |
+| **Auth / passwords / SSO** | Pilot scope for 12 named BDMs; keeps demo friction zero. Must be added before production rollout. |
+| **ML churn model** | Rejected after leak-free backtest (`p_lr` chased tiny shops; `p_lr × value` captured less lost revenue than baseline: `33.1%` vs `36.7%`). |
+| **Receivables / "amount owed"** | No invoice-aging or ledger file exists; never fabricate a balance. App shows credit terms and logs `collected_amount_rs`. |
+| **Merging duplicate outlet codes** | 10 of 20 `0.0 m` tail codes carry active billing (up to Rs 1.64 Cr). Only Finance can confirm whether they are split billing accounts. |
+| **Missing-phone capture form** | Kept checklist strictly `<=5` items in v1; recommended as a quick next step for the **89** outlets missing a valid phone. |
+| **Service worker (offline app shell)** | Out of v1 scope. Offline means an **already-loaded page** keeps working and drafts + queued visits survive page reload via `localStorage`. |
+
+---
+
+## Limitations
+
+- **No authentication:** anyone with the URL can select any BDM.
+- **No service worker:** cold-opening the URL while already offline will not load the app shell.
+- **Docker untested:** Docker is not installed on the build machine.
+- **Only 6 months of billing (`2026-02..07`)** and **no order-level or receivables data.**
+- **Untrusted legacy visit history (`2026-05..07`):** uniform-looking durations, `:00` exact check-in spikes (up to `14.3%` for `BDM007`), **260** off-territory burst rows, and **223** extra same-day duplicate rows.
+
+---
+
+## If I Were on Site Next Week (2-Week Pilot)
+
+- **Who:** Pilot with **2–3 BDMs** — e.g., **1 smaller territory** (`BDM006`, Thanjavur, 51 shops), **1 territory with duplicate/same-pin shops** (`BDM002`, Madurai, 64 entries), and **1 high-value territory** (`BDM005`, Vellore, Rs 24.84 Cr).
+- **What to watch (shadow 2 morning routes each):** Can the rep tap through the 5 items one-handed with a customer waiting? How often does GPS fail or exceed `100 m` accuracy inside shop markets? Do reps actually say the `counter_reason` aloud, or ignore it? Which duplicate pairs turn out to be split billing codes vs mistakes?
+- **3 measurable success signals:**
+  1. **Real-time adoption:** `>= 80%` of weekly target stops logged live in the app (computed duration, zero blank durations vs legacy **13.7%**).
+  2. **Trustworthy data delta:** `"shop closed"` / `"owner not available"` visits reporting `>= 20 min` drop from **49.8%** (`392/787`) to **`< 5%`**, and `:00` exact check-ins drift toward random (`~1.7%`).
+  3. **Actionable follow-through:** `>= 60%` of slipping/high-value stops record a concrete blocker + help committed or next-order units (vs **38.3%** blank remarks and **9.0%** blank purposes today).
+- **What I would add first after shadowing:** (1) Quick missing-phone capture for the **89** uncallable shops, (2) manager SQL/CSV summary of `new_visits` using the 3 pilot signals, and (3) login/auth + HTTPS hosting so real phone GPS always works.
+
+---
+
+## Key Docs & Repo Map
+
+- `run.py` — one-command runner · `app/` — FastAPI + SQLite + static 360px frontend · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 19 pytest checks
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `DEMO-SCRIPT.md` — 5-minute video guide · `AI-USAGE-FACTS.md` — verified AI correction log
+- `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
