@@ -124,8 +124,8 @@
       const distLbl = isZero ? "0.0 m (same pin)" : `${Number(n.distance_m).toFixed(1)} m`;
       const anchor = px >= cx ? "start" : "end";
       const tx = px + (px >= cx ? 10 : -10);
-      return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3 2"/>
-              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
+      return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="var(--ochre)" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="var(--ochre)" stroke="var(--ink)" stroke-width="1.5"/>
               <text x="${tx.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" class="svg-axis-ink">${esc(n.outlet_code)}: ${distLbl}</text>`;
     });
 
@@ -139,11 +139,11 @@
       <p class="section-label">Neighbour mini-map (${rMeters} m radius)</p>
       <div class="minimap-wrap">
         <svg viewBox="0 0 ${W} ${H}" class="minimap-svg" role="img" aria-label="Inline coordinate map showing ${esc(nm.self.outlet_code)} and neighbours within ${rMeters} metres">
-          <circle cx="${cx}" cy="${cy}" r="${maxRpx}" fill="#2563eb" fill-opacity="0.10" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <circle cx="${cx}" cy="${cy}" r="${maxRpx}" fill="var(--primary)" fill-opacity="0.14" stroke="var(--accent-ink)" stroke-width="1.5" stroke-dasharray="5 4"/>
           <text x="${cx}" y="${cy - maxRpx - 8}" text-anchor="middle" font-size="10" font-weight="700" class="svg-axis-muted">${rMeters} m radius</text>
           <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="9" class="svg-axis-muted">N ↑</text>
           ${peerEls.join("")}
-          <circle cx="${cx}" cy="${cy}" r="7" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="${cx}" cy="${cy}" r="7" fill="var(--primary)" stroke="var(--ink)" stroke-width="2"/>
           <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="10" font-weight="800" class="svg-axis-ink">${esc(nm.self.outlet_code)} (this outlet)</text>
         </svg>
       </div>
@@ -796,12 +796,12 @@
         const cx = padL + step * (i + 0.5);
         const bh = r.value > 0 ? Math.max(4, (r.value / maxV) * ph) : 2;
         const by = top + ph - bh;
-        const color = r.value > 0 ? (i === rows.length - 1 ? "#1d4ed8" : "#60a5fa") : "#cbd5e1";
+        const color = r.value > 0 ? (i === rows.length - 1 ? "var(--primary)" : "var(--muted)") : "var(--hairline)";
         const mo = r.month.slice(5);
         return `
-          <rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}"/>
-          <text x="${cx.toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${r.units > 0 ? r.units + "u" : "0"}</text>
-          <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="#334155">${mo}</text>
+          <rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}" stroke="${i === rows.length - 1 && r.value > 0 ? "var(--border-strong)" : "none"}" stroke-width="0.75"/>
+          <text x="${cx.toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" class="svg-axis-ink">${r.units > 0 ? r.units + "u" : "0"}</text>
+          <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" class="svg-axis-muted">${mo}</text>
         `;
       })
       .join("");
@@ -1772,7 +1772,7 @@
 
   function connectTallyStream() {
     if (!window.EventSource) {
-      updateStreamUi(false, "Polling every 5s (no SSE)");
+      updateStreamUi(false, "Refreshing every 5s (auto-backup)");
       return;
     }
     try {

@@ -1623,7 +1623,7 @@ body {
 .kp-btn-quiet:active { transform: scale(0.985); }
 .kp-btn-quiet:focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
 
-/* Single terracotta primary CTA */
+/* Single sand primary CTA */
 .kp-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -1785,7 +1785,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean quiet scrollbar & focus ring with terracotta accent */
+/* Clean quiet scrollbar & focus ring with sand accent */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -2597,6 +2597,60 @@ summary:focus-visible,
   .kp-brief-side {
     margin-top: var(--space-3);
   }
+}
+
+.kp-filter-drawer {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.kp-filter-summary {
+  list-style: none;
+  min-height: 48px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.kp-filter-summary::-webkit-details-marker { display: none; }
+
+.kp-active-chips {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-alt);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.kp-filter-drawer[open] .global-filters {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.kp-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.kp-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  vertical-align: middle;
+  margin-right: 4px;
 }
 
 .data-table tbody tr:hover td { background: var(--surface-alt); }

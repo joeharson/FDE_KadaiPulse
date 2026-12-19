@@ -5,10 +5,10 @@
   "use strict";
 
   const TYPE_COLORS = {
-    "General Trade": "#4D4A42",
-    "Mobile Specialist": "#D4B37D",
-    "Multi-Yard": "#8C887D",
-    "Premium Reseller": "#C0C0C0",
+    "General Trade": "var(--chart-1)",
+    "Mobile Specialist": "var(--chart-2)",
+    "Multi-Yard": "var(--chart-3)",
+    "Premium Reseller": "var(--chart-4)",
   };
 
   const state = {
@@ -30,6 +30,7 @@
   const elBdm = document.getElementById("f-bdm");
   const elFrom = document.getElementById("f-from");
   const elTo = document.getElementById("f-to");
+  const elActiveChips = document.getElementById("active-filter-chips");
 
   const esc = (s) =>
     String(s ?? "")
@@ -95,6 +96,15 @@
       b.classList.toggle("active", active);
       b.setAttribute("aria-selected", active ? "true" : "false");
     });
+    if (elActiveChips) {
+      const parts = [];
+      if (state.town) parts.push(state.town);
+      if (state.type) parts.push(state.type);
+      if (state.bdm) parts.push(state.bdm);
+      if (!parts.length) parts.push("All shops");
+      if (state.from_month && state.to_month) parts.push(`${state.from_month} to ${state.to_month}`);
+      elActiveChips.textContent = parts.join(" · ");
+    }
   }
 
   function wireTooltips(root) {
@@ -149,7 +159,7 @@
       <section class="kpi-grid-4" aria-label="Headline numbers">
         <div class="card" style="margin:0;">
           <span class="kpi-label">Revenue in window</span>
-          <div class="kpi-val tabular" id="kpi-rev">${inrCr(k.total_revenue_rs)}</div>
+          <div class="kpi-val tabular" id="kpi-rev" style="color:var(--accent-ink);">${inrCr(k.total_revenue_rs)}</div>
           <div class="muted tabular">${k.rev_mom_pct == null ? "—" : `${k.rev_mom_pct >= 0 ? "+" : ""}${k.rev_mom_pct}% vs prev month`}</div>
           ${renderSparkSvg(revSeries)}
         </div>
@@ -163,6 +173,7 @@
           <span class="kpi-label">Top 20% share (${k.top20_n} shops)</span>
           <div class="kpi-val tabular">${k.top20_share_pct}%</div>
           <div class="muted tabular">Top 10% (${k.top10_n}): ${k.top10_share_pct}%</div>
+          ${renderSparkSvg(st.map((r) => r.total / Math.max(1, r.active_outlets)), false)}
         </div>
         <div class="card" style="margin:0;">
           <span class="kpi-label">Units billed</span>
@@ -179,39 +190,49 @@
         <table class="data-table"><thead><tr><th>Month</th><th>Total</th><th>Active</th>${d.types.map((t) => `<th>${esc(t)}</th>`).join("")}</tr></thead>
         <tbody>${st.map((r) => `<tr><td>${esc(r.month)}</td><td class="tabular">${inrCr(r.total)}</td><td class="tabular">${r.active_outlets}</td>${d.types.map((t) => `<td class="tabular">${inrShort(r.by_type[t] || 0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else {
-      const W = 680, H = 270, pL = 54, pR = 18, pT = 26, pB = 34;
+      const W = 680, H = 290, pL = 58, pR = 18, pT = 34, pB = 34;
       const pw = W - pL - pR, ph = H - pT - pB;
-      const maxT = Math.max(1, ...st.map((r) => r.total));
+      const rawMax = Math.max(1, ...st.map((r) => r.total));
+      // Add headroom so direct total labels sit ABOVE the top gridline without crossing it
+      const maxT = Math.ceil((rawMax / 1e7) / 10) * 10 * 1e7;
       const step = pw / Math.max(1, st.length);
-      const bw = Math.min(68, step * 0.58);
+      const bw = Math.min(68, step * 0.56);
+      const gap = 2;
       const bars = st
         .map((r, i) => {
           const cx = pL + step * (i + 0.5);
           let yCur = pT + ph;
           const isLast = i === st.length - 1;
-          const segs = d.types
+          const nonZero = d.types.filter((t) => Number(r.by_type[t] || 0) > 0);
+          const totalGap = Math.max(0, nonZero.length - 1) * gap;
+          const availH = Math.max(1, ph - totalGap);
+          const segs = nonZero
             .map((t, ti) => {
               const v = Number(r.by_type[t] || 0);
-              const h = (v / maxT) * ph;
+              const h = Math.max(2, (v / maxT) * availH);
               yCur -= h;
-              if (h <= 0.5) return "";
-              const fill = isLast && ti === 0 ? "var(--kp-accent)" : TYPE_COLORS[t] || "#8d8274";
-              const op = isLast ? "1" : (0.95 - ti * 0.14).toFixed(2);
-              return `<rect x="${(cx - bw / 2).toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" fill-opacity="${op}" tabindex="0" data-tip-target="tip-stack" data-tip="${esc(r.month)} · ${esc(t)}: ${inrCr(v)} (total ${inrCr(r.total)}, ${r.active_outlets} active)"/>`;
+              const fill = TYPE_COLORS[t] || "var(--chart-3)";
+              const rectY = yCur;
+              yCur -= gap;
+              return `<rect x="${(cx - bw / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" stroke="var(--surface)" stroke-width="0.5" tabindex="0" data-tip-target="tip-stack" data-tip="${esc(r.month)} · ${esc(t)}: ${inrCr(v)} (month total ${inrCr(r.total)}, ${r.active_outlets} active)"/>`;
             })
             .join("");
-          const topY = pT + ph - (r.total / maxT) * ph - 6;
+          const topY = Math.min(yCur, pT + ph - (r.total / maxT) * ph) - 6;
           return `${segs}
-            <text x="${cx.toFixed(1)}" y="${Math.max(12, topY).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="${isLast ? "700" : "500"}" class="svg-axis-ink">${(r.total / 1e7).toFixed(1)}Cr</text>
+            <text x="${cx.toFixed(1)}" y="${Math.max(14, topY).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="${isLast ? "700" : "600"}" class="svg-axis-ink">${(r.total / 1e7).toFixed(1)}Cr</text>
             <text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" class="svg-axis-muted">${esc(r.month)}</text>`;
         })
         .join("");
       const ticks = [0, 0.5, 1].map((t) => {
         const y = pT + ph - ph * t;
-        return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" class="svg-grid-line" stroke-width="1"/>`;
+        const lbl = `${((maxT * t) / 1e7).toFixed(0)}Cr`;
+        return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" class="svg-grid-line" stroke-width="1"/>
+                <text x="${pL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${lbl}</text>`;
       }).join("");
+      const legend = `<div class="kp-chart-legend" aria-label="Outlet type legend">${d.types.map((t) => `<span><span class="kp-swatch" style="background:${TYPE_COLORS[t] || "var(--chart-3)"};"></span>${esc(t)}</span>`).join("")}</div>`;
       stackBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Monthly revenue stacked by outlet type">${ticks}${bars}</svg></div>
-        <div id="tip-stack" class="svg-tooltip" role="status">Hover or focus any bar segment. Darkest base segment = General Trade (latest month highlighted in terracotta).</div>`;
+        ${legend}
+        <div id="tip-stack" class="svg-tooltip" role="status">Hover or focus any segment for its exact value. Adjacent segments use a 2px gap.</div>`;
     }
 
     const showParetoTable = !!state.tableToggles.pareto;
@@ -265,7 +286,7 @@
     const ret = d.retention;
     const lastRet = ret.series[ret.series.length - 1] || { month: "", retained_count: 0, retained_pct: 0 };
 
-    const headline = `<p class="kp-hero-sentence">Logged visits show almost no link to revenue (<strong>r = ${cNb.pearson_r.toFixed(4)}</strong>, old log (not verified)) — highlighted dots are high-value shops visited less than median.</p>`;
+    const headline = `<p class="kp-hero-sentence">Visits barely follow value in the old log (not verified) — highlighted dots are larger shops visited less than median.</p>`;
 
     const showScatterTable = !!state.tableToggles.scatter;
     let scatterBody = "";
@@ -285,7 +306,7 @@
       const dots = d.scatter
         .map((p) => {
           const isHot = p.total_value_6m >= med.value_median_rs && p.visits_nonburst_90d <= med.visits_nonburst_median && p.total_value_6m > 0;
-          const col = isHot ? "var(--kp-accent)" : p.total_value_6m === 0 ? "#a89f92" : "#6b6156";
+          const col = isHot ? "var(--kp-accent)" : p.total_value_6m === 0 ? "var(--hairline)" : "var(--muted)";
           const op = isHot ? "0.88" : "0.52";
           return `<a href="/?outlet=${encodeURIComponent(p.outlet_code)}" aria-label="${esc(p.outlet_code)} ${esc(p.outlet_name)}: ${p.visits_nonburst_90d} visits, ${inrCr(p.total_value_6m)}">
             <circle cx="${sx(p.visits_nonburst_90d).toFixed(1)}" cy="${sy(p.total_value_6m).toFixed(1)}" r="${isHot ? "4.1" : "3.2"}" fill="${col}" fill-opacity="${op}" tabindex="0" data-tip-target="tip-scatter" data-tip="${esc(p.outlet_code)} ${esc(p.outlet_name)} (${esc(p.town)}): ${p.visits_nonburst_90d} visits (old log), ${inrCr(p.total_value_6m)} — click to open"/>
@@ -299,7 +320,7 @@
         <text x="${pL + 8}" y="${pT + 14}" font-size="10" font-weight="700" fill="var(--kp-accent-text)">High value · fewer visits</text>
         ${dots}
         <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" class="svg-axis-muted">Visits in 90d, excl. 260 burst rows (old log (not verified))</text></svg></div>
-        <div id="tip-scatter" class="svg-tooltip" role="status">Click any dot to jump directly to that shop's brief. All raw: r = ${cRaw.pearson_r.toFixed(4)}, rho = ${cRaw.spearman_rho.toFixed(4)}.</div>`;
+        <div id="tip-scatter" class="svg-tooltip" role="status" title="All outlets incl. bursts: Pearson ${cRaw.pearson_r.toFixed(4)}, Spearman ${cRaw.spearman_rho.toFixed(4)}">Click any dot to open that shop's brief. Hover for details (excl. 260 burst visits: link strength ${cNb.pearson_r.toFixed(2)}).</div>`;
     }
 
     const showRetTable = !!state.tableToggles.retention;
@@ -329,7 +350,7 @@
     elContent.innerHTML = `${headline}
       <section class="card">
         <div class="inline-wrap"><h2 class="panel-title" style="margin:0;">Visits vs value <span class="kp-badge kp-badge-ochre">old log (not verified)</span></h2>${renderTableToggleBtn("scatter")}</div>
-        <p class="sowhat"><strong>So what:</strong> Steer coaching time to terracotta-highlighted shops — big accounts receiving fewer visits.</p>
+        <p class="sowhat"><strong>So what:</strong> Steer coaching time to sand-highlighted shops — big accounts receiving fewer visits.</p>
         ${scatterBody}
         <p class="caveat">Source: <code>outlet_features.csv</code> + <code>billing_clean.csv</code>. Crosshair = billed medians (${med.visits_nonburst_median} visits, ${inrShort(med.value_median_rs)}).</p>
       </section>
@@ -369,8 +390,8 @@
         .map((wd, wi) => {
           const rowCells = hm.grid[wi]
             .map((v, hi) => {
-              const op = v === 0 ? 0.08 : 0.18 + 0.82 * (v / maxC);
-              const fill = v === 0 ? "#a89f92" : "var(--kp-accent)";
+              const op = v === 0 ? 1 : 0.25 + 0.75 * (v / maxC);
+              const fill = v === 0 ? "var(--surface-alt)" : "var(--kp-accent)";
               return `<rect x="${pL + hi * cw}" y="${pT + wi * ch}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${fill}" fill-opacity="${op.toFixed(2)}" tabindex="0" data-tip-target="tip-hm" data-tip="${wd} ${String(hi).padStart(2, "0")}:00 — ${v} logged visit(s) (old log (not verified))"/>`;
             })
             .join("");
