@@ -1,0 +1,296 @@
+{
+  "checks": [
+    {
+      "name": "S1_asof_default",
+      "ok": true,
+      "detail": "As of 2026-07-31"
+    },
+    {
+      "name": "S1_BDM006_fewest_51",
+      "ok": true,
+      "detail": "Jegan R               BDM006 \u00b7 Thanjavur \u00b7 51 shops                                                        Open"
+    },
+    {
+      "name": "no_overflow:01_bdm_picker",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:02_beat_top7_bdm006",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:03_empty_search",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "OA0662_credit_not_recorded",
+      "ok": true,
+      "detail": "credit terms honest"
+    },
+    {
+      "name": "OA0662_no_amount_owed_fake",
+      "ok": true,
+      "detail": "no fake balance"
+    },
+    {
+      "name": "no_overflow:04_brief_oa0662",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:05_visit_verified",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "reload_shows_resume_draft",
+      "ok": true,
+      "detail": "Resume Check-In (Draft Saved)"
+    },
+    {
+      "name": "reload_draft_note_restored",
+      "ok": true,
+      "detail": "value='Reload test note'"
+    },
+    {
+      "name": "no_overflow:16_reload_draft_restored",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:06_saved_oa0662_revisit",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "OA0662_stays_in_beat_as_Revisit",
+      "ok": true,
+      "detail": "Revisit pill shown"
+    },
+    {
+      "name": "no_overflow:07_brief_no_phone_oa0011",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "gps_denied_unverifiable",
+      "ok": true,
+      "detail": "GPS permission denied shown"
+    },
+    {
+      "name": "no_overflow:13_gps_denied",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "gps_accuracy_over_100m_unverifiable",
+      "ok": true,
+      "detail": "accuracy 145m rejected"
+    },
+    {
+      "name": "no_overflow:14_gps_low_accuracy",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "gps_distance_over_250m_unverifiable",
+      "ok": true,
+      "detail": "distance ~445m flagged unverifiable"
+    },
+    {
+      "name": "no_overflow:15_gps_far_over_250m",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_coords_OA0006_unverifiable",
+      "ok": true,
+      "detail": "No GPS coordinates on file"
+    },
+    {
+      "name": "no_overflow:08_visit_no_coords_oa0006",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "OA0329_two_button_confirm",
+      "ok": true,
+      "detail": "2 confirm buttons (OA0329 & OA0801)"
+    },
+    {
+      "name": "no_overflow:09_visit_oa0329_ambig",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:10_visit_oa0812_ambig_declared",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "OA0812_saved_BDM_declared",
+      "ok": true,
+      "detail": "BDM-declared badge shown"
+    },
+    {
+      "name": "OA0280_erode_45m_ambiguous",
+      "ok": true,
+      "detail": "OA0280/OA0620 2-button confirm"
+    },
+    {
+      "name": "no_overflow:11_visit_oa0280_erode_45m",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "no_overflow:12_saved_oa0815_secondary_tap",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "OA0815_saved_under_code",
+      "ok": true,
+      "detail": "saved row=('OA0815', 'OA0234 \u2014 Big C Infotech', 'BDM-declared')"
+    },
+    {
+      "name": "no_overflow:17_offline_mid_visit_sync",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "offline_sync_exactly_one_row",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "double_tap_save_one_row",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "no_overflow:19_long_names_stress",
+      "ok": true,
+      "detail": "scrollWidth=360 vs innerWidth=360"
+    },
+    {
+      "name": "as_of_date_override_2026_06_30",
+      "ok": true,
+      "detail": "as_of=2026-06-30"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "qa_screenshots\\01_bdm_picker.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\02_beat_top7_bdm006.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\03_empty_search.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\04_brief_oa0662.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\05_visit_verified.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\16_reload_draft_restored.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\06_saved_oa0662_revisit.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\07_brief_no_phone_oa0011.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\13_gps_denied.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\14_gps_low_accuracy.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\15_gps_far_over_250m.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\08_visit_no_coords_oa0006.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\09_visit_oa0329_ambig.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\10_visit_oa0812_ambig_declared.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\11_visit_oa0280_erode_45m.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\12_saved_oa0815_secondary_tap.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\17_offline_mid_visit_sync.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "file": "qa_screenshots\\19_long_names_stress.png",
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    }
+  ],
+  "console_errors": [],
+  "exceptions": []
+}

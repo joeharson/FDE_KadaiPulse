@@ -117,6 +117,31 @@
 - **How it was caught:** First run of `pytest -v` (1 failed, 17 passed).
 - **Fix:** Updated the test timestamps to `datetime.now().astimezone()` so it exercises the real mobile clock path; all **18/18 tests passed**.
 
+---
+
+## 2026-12-19 — Phase 5 QA
+
+### 21. Removed unmeasured "better daily rotation" claim from `DECISIONS.md`
+- **What happened:** I argued in `D1` that the baseline provides "better daily rotation" than `value-only` without running a script to measure it.
+- **How it was caught:** Reviewer flagged it before Phase 5.
+- **Fix:** Removed the claim completely; stated plainly that `value-only` (**46.5%**) beats baseline (**36.7%**) on lost-revenue captured, that **5 vs 6 hits out of 60** is within noise, and that baseline ships because its reasons give the BDM something to say at the counter.
+
+### 22. Stale search debounce wiped out open checklist (`DEF-01`)
+- **What happened:** Typing into `#beat-search` and quickly tapping a result allowed the 260 ms `setTimeout` to fire *after* navigation, calling `loadBeat()` and overwriting the open Outlet Brief / Check-In screen!
+- **How it was caught:** Real Chromium QA (`16_reload_draft_restored.png` showed the beat screen instead of the restored draft!).
+- **Fix:** Commit `84c0154` — cancel `state.searchDebounce` in `stopTimer()` and guard `state.view !== "beat"` after async fetch.
+
+### 23. QA harness subprocess pipe deadlock & `maximumAge` GPS cache (`DEF-04`)
+- **What happened:** (a) Our first QA script run piped `uvicorn` stdout/stderr without draining it, causing a classic 64 KB pipe stall on Windows (`OA0280` stuck on `"Loading outlet brief…"`). (b) Tapping `"Refresh GPS reading"` reused a 15-second-old cached GPS position (`maximumAge: 15000`).
+- **How it was caught:** Diagnosed timeout in `scripts/qa_browser.py`.
+- **Fix:** Redirected QA harness child pipes to `DEVNULL` and fixed **`DEF-04`** in `app/static/app.js` (`maximumAge: forceFresh ? 0 : 15000`, commit `a0532bb`).
+
+### 24. Topbar flex overlap caught only by visual screenshot review (`DEF-07`)
+- **What happened:** Automated DOM `scrollWidth === 360` checks **passed**, yet visually opening `10_visit_oa0812_ambig_declared.png` caught `"Meenakshi Traders - Branch"` overlapping underneath the `As of 2026-07-31` badge!
+- **How it was caught:** Visually inspecting every screenshot with `read_file`.
+- **Fix:** Added `flex: 1` on `.topbar-left` and `min-width: 0; overflow: hidden;` on `.topbar-left > div`.
+
+
 
 
 
