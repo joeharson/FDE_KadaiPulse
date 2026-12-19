@@ -141,6 +141,26 @@
 - **How it was caught:** Visually inspecting every screenshot with `read_file`.
 - **Fix:** Added `flex: 1` on `.topbar-left` and `min-width: 0; overflow: hidden;` on `.topbar-left > div`.
 
+---
+
+## 2026-12-19 — Final Release Audit
+
+### 25. Committed private working file `AI-USAGE-FACTS.md` in repo root (`RA-01`)
+- **What happened:** Phase 6 committed `AI-USAGE-FACTS.md` to the repo root, though it is a private working file for authoring `AI-USAGE.md`.
+- **How it was caught:** Release audit Section D.4 check.
+- **Fix:** Commit `ed49a28` — `git rm --cached AI-USAGE-FACTS.md`, added to `.gitignore`, removed reference from `README.md`, and added `tests/test_release_hygiene.py`.
+
+### 26. Unpinned `requirements.txt` and missing Python version guard (`RA-02`, `RA-03`)
+- **What happened:** `requirements.txt` used `>=` ranges instead of exact `==` pins, and `run.py` had no Python version guard (`README.md` also stated `Python 3.12+` even though `3.11.9` syntax-checks cleanly).
+- **How it was caught:** Release audit Sections A.5 and A.6.
+- **Fix:** Pinned exact tested versions in `requirements.txt` (`c66de6d`), added `MIN_PYTHON = (3, 10)` guard in `run.py`, updated `README.md`, and added regression tests in `tests/test_release_hygiene.py`.
+
+### 27. Non-array JSON in `cc_outbox_visits` & `--as-of-date` without `--force-rebuild` (`RA-04`, `RA-05`)
+- **What happened:** Audit noticed (a) `cc_outbox_visits` set to a JSON object (`{"foo":1}`) recovers cleanly on reload without white-screening, but an offline `push()` would throw unless storage is cleared; (b) `run.py --as-of-date 2026-03-31` without `--force-rebuild` reuses already-built `data/clean/outlet_priority_ranking.csv`.
+- **How it was caught:** Release audit Section B & Section E risk sweep.
+- **Fix:** Documented plainly under Known Limitations in `README.md` (Medium/Low items, not changed per audit rules).
+
+
 
 
 
