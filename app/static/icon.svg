@@ -1,6 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#0f172a"/>
-  <rect x="24" y="28" width="80" height="72" rx="14" fill="#1d4ed8"/>
-  <path d="M40 52h48M40 68h36M40 84h22" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="88" cy="84" r="10" fill="#22c55e" stroke="#0f172a" stroke-width="4"/>
+  <rect width="128" height="128" rx="28" fill="#1f1b16"/>
+  <!-- Shop awning -->
+  <path d="M24 44 L34 26 H94 L104 44 Z" fill="#9a3412"/>
+  <path d="M24 44 C24 52 38 52 38 44 C38 52 52 52 52 44 C52 52 64 52 64 44 C64 52 76 52 76 44 C76 52 90 52 90 44 C90 52 104 52 104 44" fill="#e2885c"/>
+  <!-- Shop body -->
+  <rect x="30" y="52" width="68" height="50" rx="6" fill="#f6f2eb"/>
+  <!-- Pulse line -->
+  <path d="M36 78 H50 L58 63 L67 91 L75 73 L81 78 H92" fill="none" stroke="#9a3412" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

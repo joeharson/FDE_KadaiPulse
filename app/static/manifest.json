@@ -1,11 +1,11 @@
 {
-  "name": "The Counter Conversation",
-  "short_name": "CounterConv",
-  "description": "Mobile-first field beat brief and honest check-in for Tamil Nadu iPhone BDMs.",
+  "name": "KadaiPulse",
+  "short_name": "KadaiPulse",
+  "description": "The Counter Conversation — field beat tool for Tamil Nadu iPhone BDMs.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#0f172a",
+  "background_color": "#f6f2eb",
+  "theme_color": "#1f1b16",
   "icons": [
     {
       "src": "/static/icon.svg",
