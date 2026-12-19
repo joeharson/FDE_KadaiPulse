@@ -201,7 +201,7 @@ async def run_qa() -> dict:
             await cdp.wait_for("document.querySelector('[data-outlet=\"OA0662\"]')")
             await cdp.eval("document.querySelector('[data-outlet=\"OA0662\"]').click()")
             await cdp.wait_for("document.body.textContent.includes('Not recorded')")
-            b662_txt = await cdp.eval("document.getElementById('app').textContent")
+            b662_txt = await cdp.eval("document.getElementById('shell').textContent")
             check("OA0662_credit_not_recorded", "Not recorded" in b662_txt, "credit terms honest")
             check("OA0662_no_amount_owed_fake", "Rs 0 owed" not in b662_txt.lower(), "no fake balance")
             await snap("04_brief_oa0662")
