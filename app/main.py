@@ -1,14 +1,15 @@
 """FastAPI server for The Counter Conversation."""
 from __future__ import annotations
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,9 +23,11 @@ from app.config import (
     GPS_MAX_ACCURACY_M,
     GPS_MAX_RADIUS_M,
     GPS_VERIFIED_RADIUS_M,
+    NEIGHBOUR_RADIUS_M,
     STATIC_DIR,
 )
 from app.db import ensure_migrations, get_conn, seed_db
+from app.events import EventBroadcaster, format_sse
 
 
 def _credit_label(credit_days: int | None, credit_flag: str) -> str:
@@ -112,7 +115,9 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 c.close()
         yield
 
-    application = FastAPI(title="The Counter Conversation", version="1.0.0", lifespan=lifespan)
+    application = FastAPI(title="The Counter Conversation", version="1.2.0", lifespan=lifespan)
+    broadcaster = EventBroadcaster()
+    application.state.broadcaster = broadcaster
 
     def db() -> Any:
         return get_conn(db_path)
@@ -589,9 +594,64 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "SELECT * FROM new_visits WHERE client_visit_id=?",
                 (payload.client_visit_id,),
             ).fetchone()
-            return {"duplicate_ignored": False, "visit": dict(saved_row)}
+            saved_dict = dict(saved_row)
+            broadcaster.publish(
+                "visit_saved",
+                {
+                    "client_visit_id": saved_dict["client_visit_id"],
+                    "bdm_code": saved_dict["bdm_code"],
+                    "bdm_name": bdm["bdm_name"],
+                    "territory": bdm["territory"],
+                    "outlet_code": saved_dict["outlet_code"],
+                    "outlet_name": o["outlet_name"],
+                    "outlet_type": saved_dict["outlet_type"],
+                    "visit_date": saved_dict["visit_date"],
+                    "outcome_status": saved_dict["outcome_status"],
+                    "checkin_status": saved_dict["checkin_status"],
+                    "confirmation_source": saved_dict["confirmation_source"] or "",
+                    "duration_seconds": saved_dict["duration_seconds"],
+                    "saved_at": saved_dict["saved_at"],
+                    "promise_status": saved_dict["last_promise_status"] or "",
+                    "collected_amount_rs": saved_dict["collected_amount_rs"],
+                    "next_order_units": saved_dict["next_order_units"],
+                    "saved_offline": bool(saved_dict["saved_offline"]),
+                },
+            )
+            return {"duplicate_ignored": False, "visit": saved_dict}
         finally:
             conn.close()
+
+    @application.get("/api/events")
+    async def sse_events(request: Request) -> StreamingResponse:
+        sub = broadcaster.subscribe()
+        _, queue = sub
+
+        async def event_stream():
+            try:
+                yield "retry: 3000\n" + format_sse(
+                    "connected",
+                    {"mode": "sse", "single_process": True, "subscribers": broadcaster.subscriber_count()},
+                )
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        msg = await asyncio.wait_for(queue.get(), timeout=15.0)
+                        yield format_sse(msg["event"], msg["data"])
+                    except asyncio.TimeoutError:
+                        yield ": ping\n\n"
+            finally:
+                broadcaster.unsubscribe(sub)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @application.get("/api/bdms/{bdm_code}/visits/today")
     def today_visits(bdm_code: str) -> dict[str, Any]:
