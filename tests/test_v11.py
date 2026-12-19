@@ -1,7 +1,18 @@
 """Tests for v1.1 features: responsive shell, promise carried forward, day tally, UX polish."""
 from __future__ import annotations
 
+import sqlite3
+import sys
+from datetime import datetime, timedelta
 from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.config import CLEAN_DIR
+from app.db import seed_db
+from app.main import create_app
 
 
 def test_responsive_two_pane_shell_present() -> None:
@@ -14,3 +25,127 @@ def test_responsive_two_pane_shell_present() -> None:
     assert "max-width: 1200px" in css
     assert "grid-template-columns:" in css
     assert "isWide()" in js
+
+
+def test_migration_idempotent_on_old_db(tmp_path: Path) -> None:
+    db_file = tmp_path / "old_v10.db"
+    conn = sqlite3.connect(str(db_file))
+    # Simulate a pre-v1.1 new_visits table WITHOUT last_promise_text / last_promise_status
+    conn.execute(
+        """CREATE TABLE new_visits (
+            client_visit_id TEXT PRIMARY KEY,
+            bdm_code TEXT NOT NULL,
+            outlet_code TEXT NOT NULL,
+            outlet_type TEXT NOT NULL,
+            visit_date TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            saved_at TEXT NOT NULL,
+            duration_seconds INTEGER NOT NULL,
+            outcome_status TEXT NOT NULL,
+            checkin_status TEXT NOT NULL,
+            checkin_reason TEXT,
+            distance_m REAL,
+            gps_accuracy_m REAL,
+            user_lat REAL,
+            user_lng REAL,
+            confirmed_outlet_ref TEXT,
+            confirmation_source TEXT,
+            checklist_json TEXT NOT NULL,
+            collected_amount_rs INTEGER,
+            next_order_units INTEGER,
+            next_order_tier TEXT,
+            saved_offline INTEGER NOT NULL DEFAULT 0,
+            as_of_date_context TEXT,
+            created_at TEXT NOT NULL
+        )"""
+    )
+    conn.execute(
+        """INSERT INTO new_visits VALUES (
+            'legacy-001','BDM002','OA0812','Mobile Specialist','2026-12-19',
+            '2026-12-19T10:00:00+05:30','2026-12-19T10:05:00+05:30',300,'completed',
+            'location_ambiguous','Shares pin',0.0,15.0,9.886453,78.094188,
+            'OA0812 — Meenakshi Traders - Branch','BDM-declared',
+            '{"help_committed":{"choice":"Flag mid-tier allocation","note":"Call Mon"}}',
+            10000,4,'Mid (79-94k)',0,'2026-07-31','2026-12-19T10:05:00+05:30'
+        )"""
+    )
+    conn.commit()
+    conn.close()
+
+    # Run seed_db twice — migration must add columns AND preserve existing row
+    seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31")
+    seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31")
+
+    conn = sqlite3.connect(str(db_file))
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(new_visits)").fetchall()}
+    rows = conn.execute("SELECT client_visit_id, last_promise_text, last_promise_status FROM new_visits").fetchall()
+    conn.close()
+    assert "last_promise_text" in cols
+    assert "last_promise_status" in cols
+    assert len(rows) == 1
+    assert rows[0][0] == "legacy-001"
+
+
+def test_promise_carried_forward_lifecycle(tmp_path: Path) -> None:
+    db_file = tmp_path / "promise.db"
+    seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31", force_reseed=True)
+    app = create_app(db_path=db_file, as_of_date="2026-07-31")
+    now = datetime.now().astimezone()
+    t0 = (now - timedelta(minutes=5)).isoformat()
+    t1 = now.isoformat()
+
+    with TestClient(app) as tc:
+        # 1. First visit: NO app-saved promise (never invented from old log!)
+        b1 = tc.get("/api/outlets/OA0812/brief").json()
+        assert b1["last_promise"] is None
+        assert len(b1["checklist"]) == 5
+
+        # 2. Save first visit with concrete help_committed
+        r1 = tc.post("/api/visits", json={
+            "client_visit_id": "prom-v1",
+            "bdm_code": "BDM002",
+            "outlet_code": "OA0812",
+            "started_at": t0,
+            "saved_at": t1,
+            "outcome_status": "completed",
+            "confirmed_outlet_ref": "OA0812 — Meenakshi Traders - Branch",
+            "checklist": {
+                "blocker": {"choice": "All good", "note": ""},
+                "help_committed": {"choice": "Share EMI / scheme poster", "note": "WhatsApp PDF"},
+            },
+            "collected_amount_rs": 25000,
+            "next_order_units": 6,
+        })
+        assert r1.status_code == 200
+
+        # 3. Reopen brief: last promise MUST appear with exact text & saved date
+        b2 = tc.get("/api/outlets/OA0812/brief").json()
+        assert b2["last_promise"] is not None
+        assert b2["last_promise"]["text"] == "Share EMI / scheme poster — WhatsApp PDF"
+        assert b2["last_promise"]["saved_date"] == now.strftime("%Y-%m-%d")
+        assert len(b2["checklist"]) == 5  # still strictly 5 items!
+
+        # 4. Save second visit with follow-up chip "Partly"
+        r2 = tc.post("/api/visits", json={
+            "client_visit_id": "prom-v2",
+            "bdm_code": "BDM002",
+            "outlet_code": "OA0812",
+            "started_at": (now + timedelta(minutes=1)).isoformat(),
+            "saved_at": (now + timedelta(minutes=3)).isoformat(),
+            "outcome_status": "completed",
+            "confirmed_outlet_ref": "OA0812 — Meenakshi Traders - Branch",
+            "last_promise_text": b2["last_promise"]["text"],
+            "last_promise_status": "Partly",
+            "checklist": {
+                "help_committed": {"choice": "None needed", "note": ""},
+            },
+        })
+        assert r2.status_code == 200
+        saved2 = r2.json()["visit"]
+        assert saved2["last_promise_status"] == "Partly"
+        assert saved2["last_promise_text"] == "Share EMI / scheme poster — WhatsApp PDF"
+
+        # 5. Next reopen: "None needed" should NOT overwrite the real promise
+        b3 = tc.get("/api/outlets/OA0812/brief").json()
+        assert b3["last_promise"]["text"] == "Share EMI / scheme poster — WhatsApp PDF"
+

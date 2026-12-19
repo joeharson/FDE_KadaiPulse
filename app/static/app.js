@@ -235,6 +235,15 @@
     state.brief = null;
     setView("bdms");
     setHeader("Counter Conversation", "Pick your name to open today's beat", false);
+    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
     setPrimaryCta("");
     elDetail.innerHTML = "";
     elList.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
@@ -301,7 +310,16 @@
     if (!keepDetail) {
       stopTimer();
       setView("beat");
-      setPrimaryCta("");
+      elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    setPrimaryCta("");
       renderEmptyDetail();
     }
     state.bdmCode = bdmCode;
@@ -466,6 +484,15 @@
     setView("brief");
     const seq = ++state.briefSeq;
     elDetail.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
+    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
     setPrimaryCta("");
     try {
       const res = await fetch(`/api/outlets/${encodeURIComponent(outletCode)}/brief`);
@@ -512,7 +539,7 @@
     const lv = data.last_visit;
     const lvHtml = lv
       ? `<div class="card">
-           <p class="section-label">Last visit (${esc(lv.visit_date)})</p>
+           <p class="section-label">Last remark — from old log (not verified) <span class="muted">(${esc(lv.visit_date)})</span></p>
            <div class="tag-row">
              <span class="pill pill-slate">${esc(lv.purpose)}</span>
              ${lv.is_closed_or_unavailable ? `<span class="pill pill-amber">Closed / unavailable</span>` : ""}
@@ -521,7 +548,25 @@
            <p class="reason">${esc(lv.remarks)}</p>
            <p class="muted mt-8">Legacy duration: ${lv.duration_missing ? "blank (not recorded)" : esc(lv.duration_mins) + " min (legacy unreliable)"}</p>
          </div>`
-      : `<div class="card"><p class="section-label">Last visit</p><p class="muted">No non-burst historical visit logged.</p></div>`;
+      : `<div class="card"><p class="section-label">Last remark — from old log (not verified)</p><p class="muted">No non-burst historical visit logged.</p></div>`;
+
+    const lp = data.last_promise;
+    const briefDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
+    const currentPromiseStatus = (briefDraft && briefDraft.last_promise_status) || "";
+    const lpHtml = lp
+      ? `<div class="banner banner-blue" id="last-promise-card" role="region" aria-label="Last promise carried forward">
+           <p class="section-label" style="margin:0;">Last promise: ${esc(lp.text)}, saved ${esc(lp.saved_date)}</p>
+           <p class="hint" style="margin:4px 0 6px;">How did we do on it? (Also editable inside item 3 during check-in.)</p>
+           <div class="chips" role="group" aria-label="Last promise status">
+             ${["Done", "Partly", "Not yet", "N/A"]
+               .map(
+                 (st) =>
+                   `<button type="button" class="chip ${currentPromiseStatus === st ? "active" : ""}" data-brief-promise="${esc(st)}">${esc(st)}</button>`
+               )
+               .join("")}
+           </div>
+         </div>`
+      : "";
 
     const pairHtml = o.pair_display_note
       ? `<div class="banner banner-amber"><strong>Duplicate / branch listing:</strong> ${esc(o.pair_display_note)}. Both records are kept separately in master data — check-in will ask you to confirm by outlet name.</div>`
@@ -537,6 +582,7 @@
 
     elDetail.innerHTML = `
       ${cacheBanner}
+      ${lpHtml}
       ${pairHtml}
       ${mismatchHtml}
       <div class="card">
@@ -578,7 +624,46 @@
     `;
 
     const existingDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
+    elDetail.querySelectorAll("[data-brief-promise]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const st = btn.getAttribute("data-brief-promise");
+        const dkey = LS_DRAFT(state.bdmCode, o.outlet_code);
+        const d = getLS(dkey) || {
+          client_visit_id: uuid(),
+          bdm_code: state.bdmCode,
+          outlet_code: o.outlet_code,
+          started_at: new Date().toISOString(),
+          outcome_status: "completed",
+          user_lat: null,
+          user_lng: null,
+          gps_accuracy_m: null,
+          gps_error: null,
+          gps_state: "idle",
+          confirmed_outlet_ref: "",
+          checklist: {},
+          collected_amount_rs: "",
+          next_order_units: "",
+          next_order_tier: "",
+          last_promise_text: lp ? lp.text : "",
+          last_promise_status: "",
+        };
+        d.last_promise_text = lp ? lp.text : "";
+        d.last_promise_status = st;
+        setLS(dkey, d);
+        renderBrief(data, fromCache);
+      });
+    });
+
     const btnLabel = existingDraft ? "Resume Check-In (Draft Saved)" : "Start Check-In";
+    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
     setPrimaryCta(
       `<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`,
       (root) => {
@@ -611,8 +696,12 @@
         collected_amount_rs: "",
         next_order_units: "",
         next_order_tier: "",
+        last_promise_text: brief.last_promise ? brief.last_promise.text : "",
+        last_promise_status: "",
       };
       setLS(key, draft);
+    } else if (brief.last_promise && !draft.last_promise_text) {
+      draft.last_promise_text = brief.last_promise.text;
     }
     state.draft = draft;
     renderVisit(brief, draft);
@@ -875,6 +964,15 @@
       });
     });
 
+    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
     setPrimaryCta(
       `<button id="btn-save-visit" class="btn btn-primary" type="button">Save Visit</button>`,
       (root) => {
@@ -897,7 +995,21 @@
         item.kind === "chips_note"
           ? `<input class="text-input mt-8" type="text" aria-label="${esc(item.label)} note" data-note-item="${esc(item.id)}" placeholder="${esc(item.note_placeholder || "Note")}" value="${esc(valObj.note || "")}">`
           : "";
-      return `<div class="card"><p class="section-label">${esc(item.label)}</p><div class="chips">${chips}</div>${note}</div>`;
+      const lpBlock =
+        item.id === "help_committed" && state.brief && state.brief.last_promise
+          ? `<div class="promise-inline" role="group" aria-label="Last promise follow-up">
+               <p class="hint" style="margin:0 0 6px;"><strong>Last promise (${esc(state.brief.last_promise.saved_date)}):</strong> ${esc(state.brief.last_promise.text)}</p>
+               <div class="chips">
+                 ${["Done", "Partly", "Not yet", "N/A"]
+                   .map(
+                     (st) =>
+                       `<button type="button" class="chip ${draft.last_promise_status === st ? "active" : ""}" data-promise-status="${esc(st)}">${esc(st)}</button>`
+                   )
+                   .join("")}
+               </div>
+             </div>`
+          : "";
+      return `<div class="card">${lpBlock}<p class="section-label">${esc(item.label)}</p><div class="chips">${chips}</div>${note}</div>`;
     }
     if (item.kind === "number") {
       return `
@@ -980,6 +1092,8 @@
       collected_amount_rs: collected,
       next_order_units: nextUnits,
       next_order_tier: draft.next_order_tier || "",
+      last_promise_text: draft.last_promise_text || (brief.last_promise ? brief.last_promise.text : ""),
+      last_promise_status: draft.last_promise_status || "",
       saved_offline: false,
     };
 
@@ -1089,6 +1203,15 @@
       </div>
       <div class="detail-inline-cta"></div>
     `;
+
+    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.last_promise_status = b.getAttribute("data-promise-status");
+        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
 
     setPrimaryCta(nextBtn, (root) => {
       const nb = root.querySelector("#btn-next-stop");

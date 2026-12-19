@@ -24,7 +24,7 @@ from app.config import (
     GPS_VERIFIED_RADIUS_M,
     STATIC_DIR,
 )
-from app.db import get_conn, seed_db
+from app.db import ensure_migrations, get_conn, seed_db
 
 
 def _credit_label(credit_days: int | None, credit_flag: str) -> str:
@@ -57,6 +57,27 @@ def _parse_iso(ts: str) -> datetime:
     return dt
 
 
+def _extract_help_committed(checklist_json: str) -> str:
+    """Extract a concrete promise from a saved visit's help_committed item."""
+    try:
+        data = json.loads(checklist_json or "{}")
+    except Exception:
+        return ""
+    hc = data.get("help_committed")
+    if isinstance(hc, dict):
+        choice = str(hc.get("choice") or "").strip()
+        note = str(hc.get("note") or "").strip()
+        if choice.lower() == "none needed" and not note:
+            return ""
+        if choice and note:
+            return f"{choice} — {note}"
+        return choice or note
+    if isinstance(hc, str):
+        s = hc.strip()
+        return "" if s.lower() == "none needed" else s
+    return ""
+
+
 class VisitCreatePayload(BaseModel):
     client_visit_id: str = Field(..., min_length=6, max_length=120)
     bdm_code: str = Field(..., min_length=2, max_length=20)
@@ -73,6 +94,8 @@ class VisitCreatePayload(BaseModel):
     collected_amount_rs: int | None = Field(default=None, ge=0)
     next_order_units: int | None = Field(default=None, ge=0)
     next_order_tier: str | None = None
+    last_promise_text: str | None = None
+    last_promise_status: Literal["", "Done", "Partly", "Not yet", "N/A"] = ""
     saved_offline: bool = False
 
 
@@ -81,6 +104,12 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
     async def lifespan(_: FastAPI):
         if CLEAN_DIR.exists() and (CLEAN_DIR / "outlets_clean.csv").exists():
             seed_db(db_path=db_path, clean_dir=CLEAN_DIR, as_of_date=as_of_date)
+        elif db_path.exists():
+            c = get_conn(db_path)
+            try:
+                ensure_migrations(c)
+            finally:
+                c.close()
         yield
 
     application = FastAPI(title="The Counter Conversation", version="1.0.0", lifespan=lifespan)
@@ -355,6 +384,26 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 ).fetchall()
             ]
 
+            # Latest app-saved promise carried forward (NEVER invented from old log)
+            app_rows = conn.execute(
+                """SELECT client_visit_id, visit_date, saved_at, checklist_json
+                   FROM new_visits
+                   WHERE outlet_code=? AND outcome_status='completed'
+                   ORDER BY saved_at DESC, created_at DESC LIMIT 20""",
+                (outlet_code,),
+            ).fetchall()
+            last_promise = None
+            for ar in app_rows:
+                ptxt = _extract_help_committed(ar["checklist_json"])
+                if ptxt:
+                    last_promise = {
+                        "text": ptxt,
+                        "saved_date": ar["visit_date"],
+                        "visit_id": ar["client_visit_id"],
+                        "source": "app_visit",
+                    }
+                    break
+
             return {
                 "as_of_date": aod,
                 "outlet": {
@@ -395,6 +444,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "billing_6m": billing_6m,
                 "partner_summary": partner_summary,
                 "confirm_choices": confirm_choices,
+                "last_promise": last_promise,
                 "last_visit": last_visit,
                 "checklist": get_checklist_for_type(o["type"], o["outlet_code"], cred_label),
                 "today_visits": today_visits,
@@ -478,8 +528,9 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                         checkin_status, checkin_reason, distance_m, gps_accuracy_m,
                         user_lat, user_lng, confirmed_outlet_ref, confirmation_source,
                         checklist_json, collected_amount_rs, next_order_units, next_order_tier,
+                        last_promise_text, last_promise_status,
                         saved_offline, as_of_date_context, created_at
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         payload.client_visit_id,
                         payload.bdm_code,
@@ -502,6 +553,8 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                         payload.collected_amount_rs,
                         payload.next_order_units,
                         (payload.next_order_tier or "").strip(),
+                        (payload.last_promise_text or "").strip(),
+                        payload.last_promise_status,
                         1 if payload.saved_offline else 0,
                         aod,
                         now_iso,

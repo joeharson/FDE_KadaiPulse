@@ -472,6 +472,15 @@ html, body {
 .banner-amber { background: var(--amber-bg); border-color: #b45309; color: #78350f; }
 .banner-red { background: var(--red-bg); border-color: #b91c1c; color: #7f1d1d; }
 .banner-slate { background: var(--slate-bg); border-color: #475569; color: #0f172a; }
+.banner-blue { background: #eff6ff; border-color: #1d4ed8; color: #1e3a8a; }
+
+.promise-inline {
+  background: #eff6ff;
+  border: 1.5px solid #1d4ed8;
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
 
 .section-label {
   font-size: 15px;
