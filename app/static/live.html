@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Live Board — Counter Conversation</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="/" class="icon-btn nav-back-link" aria-label="Back to BDM Counter App">←</a>
+        <div>
+          <h1 class="topbar-title">Live Board</h1>
+          <p class="topbar-sub">Read-only · No login · App-saved visits only (not old log)</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="live-date-badge" class="asof-badge">Today</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wide" id="live-main">
+    <div class="inline-wrap" style="margin-bottom:12px;">
+      <span id="stream-badge" class="pill pill-slate" role="status" aria-live="polite">Connecting to live stream…</span>
+      <nav class="subnav" aria-label="App pages">
+        <a href="/" class="nav-pill">BDM App</a>
+        <a href="/live" class="nav-pill active" aria-current="page">Live Board</a>
+        <a href="/analytics" class="nav-pill">Analytics</a>
+      </nav>
+    </div>
+
+    <div class="banner banner-slate" role="note">
+      <strong>Read-only view (no login).</strong> Shows visits saved today on this device's date via the Counter Conversation app.
+      Live updates use single-process SSE (no continuous GPS tracking — location is read only at check-in) with automatic 5-second polling fallback if the stream drops.
+    </div>
+
+    <section class="tally-strip" aria-label="Live visit counts">
+      <div class="tally-grid live-kpi-grid" id="live-counts">
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Total</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Verified</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Ambiguous</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Unverifiable</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Done</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Attempts</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Collected</span></div>
+        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Order units</span></div>
+      </div>
+      <p class="tally-note" id="live-tally-note">Counts visits saved today (this device's date).</p>
+    </section>
+
+    <section class="card" aria-label="Filters">
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label for="filter-bdm" class="section-label">BDM</label>
+          <select id="filter-bdm" class="text-input select-input" aria-label="Filter by BDM">
+            <option value="">All BDMs</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="section-label">Status</span>
+          <div class="chips" id="filter-status-chips" role="group" aria-label="Filter by check-in or outcome status">
+            <button type="button" class="chip active" data-status="">All</button>
+            <button type="button" class="chip" data-status="verified">Verified</button>
+            <button type="button" class="chip" data-status="location_ambiguous">Ambiguous</button>
+            <button type="button" class="chip" data-status="unverifiable">Unverifiable</button>
+            <button type="button" class="chip" data-status="completed">Done</button>
+            <button type="button" class="chip" data-status="revisit">Revisit</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="live-feed" aria-live="polite">
+      <div class="card skeleton-card"><div class="skel skel-lg"></div><div class="skel skel-sm"></div></div>
+    </div>
+  </main>
+
+  <script src="/static/live.js"></script>
+</body>
+</html>

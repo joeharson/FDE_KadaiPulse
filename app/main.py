@@ -653,6 +653,81 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
             },
         )
 
+    @application.get("/api/live-board")
+    def get_live_board(
+        date: str = Query(default=""),
+        bdm: str = Query(default=""),
+        status: str = Query(default=""),
+    ) -> dict[str, Any]:
+        """Read-only Live Board snapshot (no login). Device-date scoped, same as BDM tally."""
+        conn = db()
+        try:
+            aod = get_as_of(conn)
+            target_date = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
+            bdm_rows = conn.execute(
+                "SELECT bdm_code, bdm_name, territory FROM bdms ORDER BY bdm_code"
+            ).fetchall()
+            all_today = conn.execute(
+                """SELECT v.client_visit_id, v.bdm_code, b.bdm_name, b.territory,
+                          v.outlet_code, o.outlet_name, v.outlet_type,
+                          v.visit_date, v.saved_at, v.duration_seconds,
+                          v.outcome_status, v.checkin_status, v.confirmation_source,
+                          v.last_promise_status, v.collected_amount_rs, v.next_order_units,
+                          v.saved_offline
+                   FROM new_visits v
+                   JOIN bdms b ON b.bdm_code = v.bdm_code
+                   JOIN outlets o ON o.outlet_code = v.outlet_code
+                   WHERE v.visit_date=?
+                   ORDER BY v.saved_at DESC, v.created_at DESC""",
+                (target_date,),
+            ).fetchall()
+
+            bdm_filter = bdm.strip()
+            status_filter = status.strip().lower()
+            rows_filtered = []
+            for r in all_today:
+                d = dict(r)
+                if bdm_filter and d["bdm_code"] != bdm_filter:
+                    continue
+                if status_filter:
+                    if status_filter in ("verified", "location_ambiguous", "unverifiable"):
+                        if d["checkin_status"] != status_filter:
+                            continue
+                    elif status_filter == "completed":
+                        if d["outcome_status"] != "completed":
+                            continue
+                    elif status_filter == "revisit":
+                        if d["outcome_status"] == "completed":
+                            continue
+                d["promise_status"] = d.pop("last_promise_status") or ""
+                d["saved_offline"] = bool(d["saved_offline"])
+                rows_filtered.append(d)
+
+            counts = {
+                "total": len(rows_filtered),
+                "verified": sum(1 for x in rows_filtered if x["checkin_status"] == "verified"),
+                "location_ambiguous": sum(1 for x in rows_filtered if x["checkin_status"] == "location_ambiguous"),
+                "unverifiable": sum(1 for x in rows_filtered if x["checkin_status"] == "unverifiable"),
+                "completed": sum(1 for x in rows_filtered if x["outcome_status"] == "completed"),
+                "attempts": sum(1 for x in rows_filtered if x["outcome_status"] != "completed"),
+                "collected_rs": sum(int(x["collected_amount_rs"] or 0) for x in rows_filtered),
+                "next_order_units": sum(int(x["next_order_units"] or 0) for x in rows_filtered),
+            }
+
+            return {
+                "as_of_date": aod,
+                "date": target_date,
+                "read_only": True,
+                "auth_required": False,
+                "single_process_sse": True,
+                "filters": {"bdm": bdm_filter, "status": status_filter},
+                "bdms": [dict(x) for x in bdm_rows],
+                "counts": counts,
+                "visits": rows_filtered,
+            }
+        finally:
+            conn.close()
+
     @application.get("/api/bdms/{bdm_code}/visits/today")
     def today_visits(bdm_code: str) -> dict[str, Any]:
         conn = db()
@@ -675,6 +750,10 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         @application.get("/")
         def index() -> FileResponse:
             return FileResponse(str(STATIC_DIR / "index.html"))
+
+        @application.get("/live")
+        def live_page() -> FileResponse:
+            return FileResponse(str(STATIC_DIR / "live.html"))
 
     return application
 

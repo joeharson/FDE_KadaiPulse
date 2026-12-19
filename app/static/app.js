@@ -26,6 +26,10 @@
     timerHandle: null,
     searchDebounce: null,
     briefSeq: 0,
+    sse: null,
+    sseConnected: false,
+    sseLabel: "Connecting live…",
+    pollTimer: null,
   };
 
   const elShell = document.getElementById("shell");
@@ -436,7 +440,14 @@
           <div class="tally-cell"><span class="tally-val">${esc(inrShort(tally.collected_rs))}</span><span class="tally-lbl">Collected</span></div>
           <div class="tally-cell"><span class="tally-val">${tally.next_order_units}</span><span class="tally-lbl">Order units</span></div>
         </div>
-        <p class="tally-note">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
+        <p class="tally-note" style="margin:0;">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
+        <div class="tally-live-row">
+          <span id="beat-stream-status" class="tally-stream-note ${state.sseConnected ? "ok" : "warn"}" role="status" aria-live="polite">${esc(state.sseLabel)}</span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="/live" class="nav-pill" style="font-size:13px;padding:6px 12px;">Live Board</a>
+            <a href="/analytics" class="nav-pill" style="font-size:13px;padding:6px 12px;">Analytics</a>
+          </span>
+        </div>
       </div>`;
 
     elList.innerHTML = `
@@ -1239,8 +1250,56 @@
     return list.find((x) => x.outlet_code !== currentCode && x.today_status !== "Done") || null;
   }
 
+  function updateStreamUi(connected, label) {
+    state.sseConnected = connected;
+    state.sseLabel = label;
+    const el = document.getElementById("beat-stream-status");
+    if (el) {
+      el.className = `tally-stream-note ${connected ? "ok" : "warn"}`;
+      el.textContent = label;
+    }
+    if (connected) {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+    } else if (!state.pollTimer) {
+      state.pollTimer = setInterval(() => {
+        if (state.bdmCode && state.view !== "bdms" && navigator.onLine) {
+          loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
+        }
+      }, 5000);
+    }
+  }
+
+  function connectTallyStream() {
+    if (!window.EventSource) {
+      updateStreamUi(false, "Polling every 5s (no SSE)");
+      return;
+    }
+    try {
+      const es = new EventSource("/api/events");
+      state.sse = es;
+      es.addEventListener("connected", () => updateStreamUi(true, "Live connected (SSE)"));
+      es.addEventListener("visit_saved", (ev) => {
+        try {
+          const data = JSON.parse(ev.data || "{}");
+          if (state.bdmCode && data.bdm_code === state.bdmCode) {
+            loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
+          }
+        } catch {
+          if (state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
+        }
+      });
+      es.onerror = () => updateStreamUi(false, "Stream dropped — polling every 5s");
+    } catch {
+      updateStreamUi(false, "Stream dropped — polling every 5s");
+    }
+  }
+
   // Boot
   renderSyncBanner();
   loadBdms();
+  connectTallyStream();
   if (navigator.onLine) flushOutbox();
 })();
