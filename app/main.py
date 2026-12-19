@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+from app.analytics import AnalyticsStore
 
 from app.checkin import evaluate_checkin, haversine_m, is_outlet_inherently_ambiguous
 from app.checklists import MAX_CHECKLIST_ITEMS, get_checklist_for_type
@@ -221,9 +223,10 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 c.close()
         yield
 
-    application = FastAPI(title="The Counter Conversation", version="1.2.0", lifespan=lifespan)
+    application = FastAPI(title="The Counter Conversation", version="1.3.0", lifespan=lifespan)
     broadcaster = EventBroadcaster()
     application.state.broadcaster = broadcaster
+    analytics_store = AnalyticsStore(CLEAN_DIR)
 
     def db() -> Any:
         return get_conn(db_path)
@@ -985,6 +988,68 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "app_visits": "SQLite new_visits (app-saved visits only)",
                 },
             }
+        finally:
+            conn.close()
+
+    @application.get("/api/analytics/overview")
+    def analytics_overview(
+        town: str = Query(default=""),
+        type: str = Query(default=""),
+        bdm: str = Query(default=""),
+        from_month: str = Query(default=""),
+        to_month: str = Query(default=""),
+    ) -> dict[str, Any]:
+        return analytics_store.overview(town=town, otype=type, bdm=bdm, from_month=from_month, to_month=to_month)
+
+    @application.get("/api/analytics/outlets")
+    def analytics_outlets(
+        town: str = Query(default=""),
+        type: str = Query(default=""),
+        bdm: str = Query(default=""),
+        from_month: str = Query(default=""),
+        to_month: str = Query(default=""),
+    ) -> dict[str, Any]:
+        return analytics_store.outlets_tab(town=town, otype=type, bdm=bdm, from_month=from_month, to_month=to_month)
+
+    @application.get("/api/analytics/bdms")
+    def analytics_bdms(
+        town: str = Query(default=""),
+        type: str = Query(default=""),
+        bdm: str = Query(default=""),
+        from_month: str = Query(default=""),
+        to_month: str = Query(default=""),
+    ) -> dict[str, Any]:
+        return analytics_store.bdms_tab(town=town, otype=type, bdm=bdm, from_month=from_month, to_month=to_month)
+
+    @application.get("/api/analytics/quality")
+    def analytics_quality(
+        town: str = Query(default=""),
+        type: str = Query(default=""),
+        bdm: str = Query(default=""),
+    ) -> dict[str, Any]:
+        conn = db()
+        try:
+            return analytics_store.quality_tab(conn=conn, town=town, otype=type, bdm=bdm)
+        finally:
+            conn.close()
+
+    @application.get("/api/analytics/export.csv")
+    def analytics_export_csv(
+        tab: str = Query(default="overview"),
+        town: str = Query(default=""),
+        type: str = Query(default=""),
+        bdm: str = Query(default=""),
+        from_month: str = Query(default=""),
+        to_month: str = Query(default=""),
+    ) -> Response:
+        conn = db()
+        try:
+            fname, csv_text = analytics_store.export_csv(tab=tab, conn=conn, town=town, otype=type, bdm=bdm, from_month=from_month, to_month=to_month)
+            return Response(
+                content=csv_text,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+            )
         finally:
             conn.close()
 
