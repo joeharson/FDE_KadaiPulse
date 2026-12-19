@@ -20,11 +20,10 @@ Plain-language record of key modeling and feature decisions, with evidence and r
 | Last-month-drop-only (`-mom`) | 15 / 60 | 0.250 | 0.200 | 0.518 | 16.8% |
 | Logistic (`p_lr` only) | **25 / 60** | **0.417** | **0.392** | **0.714** | 6.9% |
 
-- **Honest comparison with `value-only`:** **`value-only` beats the baseline on lost revenue captured (`46.5%` vs `36.7%`)** and slightly on `P@5` (`0.100` vs `0.083`), because lost revenue scales directly with outlet size. Meanwhile, **Logistic (`p_lr` alone)** predicts drops far better (`25/60`, `P@5 = 0.417`, `AUC = 0.714`), **but selects tiny shops** (capturing only **6.9%** of lost revenue).
-- **Choice — why Baseline still ships:**
-  1. **Explainable in one counter-ready sentence** (`"dropped 74%"`, `"only 1 visit in 90 days"`, `"missed orders since Mar"`) — unlike `p_lr × value`.
-  2. **Near-tied with `logistic × value`** on lost revenue captured (**36.7% vs 33.1%**) with **zero ML runtime dependencies**.
-  3. **Better daily rotation than pure `value-only`:** pure `value-only` would send a BDM to the *same* 5 largest shops repeatedly, even healthy ones visited yesterday; adding `lapse_risk × neglect` surfaces slipping and under-visited high-value accounts (e.g., `OA0708` Rs 2.18 Cr with 1 visit in 90 days).
+- **Honest comparison with `value-only`:** **`value-only` (`46.5%`) beats the baseline (`36.7%`) on lost-revenue captured.** The hit-count gap (**5 vs 6 hits out of 60**) is within noise. Meanwhile, **Logistic (`p_lr` alone)** predicts drops better (`25/60`, `P@5 = 0.417`, `AUC = 0.714`), **but selects tiny shops** (capturing only **6.9%** of lost revenue).
+- **Choice — why Baseline still ships (no weights re-tuned):**
+  1. **Its reasons give the BDM something concrete to say at the counter** (`"Orders dropped 74% vs last month"`, `"only 1 visit in 90 days"`, `"missed orders since Mar"`) — unlike an opaque score or pure revenue sort.
+  2. **Near-tied with `logistic × value`** on lost-revenue captured (**36.7% vs 33.1%**) with **zero ML runtime dependencies**.
 - **Secondary (trivial) test — All Feb–May billers (`n=492`, `y_drop50`: 238 positives, 48.4% base rate):** Baseline: `P@5 = 0.117`, `AUC = 0.226`, rev **27.4%**; `p_lr × value`: `P@5 = 0.250`, `AUC = 0.231`, rev **18.1%**; `p_lr` only: `P@5 = 1.000`, `AUC = 0.897`, rev **8.6%**; Decision Tree (depth 3): `P@5 = 0.933`, `AUC = 0.871`, rev **7.8%**; Lapse-only (`mslb`): `P@5 = 1.000`, `AUC = 0.819`, rev **8.8%**.
 - **Cost / trade-off:** Revisit a **value-weighted** ML model only after 12+ months of clean, verified visits and orders.
 
