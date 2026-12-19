@@ -2283,6 +2283,110 @@ summary:focus-visible,
 
 .kp-fu-row:last-child { border-bottom: none; }
 
+/* ---- v1.4 Check-In 3-step & Receipt Saved screen ---- */
+.kp-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.kp-flow-pill {
+  text-align: center;
+  padding: 7px 6px;
+  border-radius: var(--kp-r-pill);
+  border: 1px solid var(--kp-hairline);
+  background: var(--kp-tint);
+  color: var(--kp-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.kp-flow-pill.active {
+  background: var(--kp-ink);
+  color: var(--kp-surface);
+  border-color: var(--kp-ink);
+}
+
+.kp-flow-pill.done {
+  background: var(--kp-olive-bg);
+  color: var(--kp-olive);
+  border-color: var(--green-border);
+}
+
+.kp-loc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kp-loc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kp-receipt {
+  background: var(--kp-surface);
+  border: 1px solid var(--kp-hairline);
+  border-radius: var(--kp-r-lg);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.kp-receipt-head {
+  padding: 16px;
+  background: var(--kp-olive-bg);
+  color: var(--kp-olive);
+  border-bottom: 1px dashed var(--kp-hairline);
+  text-align: center;
+}
+
+.kp-receipt-head.offline {
+  background: var(--kp-ochre-bg);
+  color: var(--kp-ochre);
+}
+
+.kp-receipt-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.kp-receipt-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.kp-receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px dashed var(--kp-hairline);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-receipt-row span:first-child {
+  color: var(--kp-muted);
+}
+
+.kp-receipt-row strong {
+  color: var(--kp-ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.kp-receipt-row:last-child {
+  border-bottom: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kp-seg-btn, .kp-btn-quiet, .kp-btn-primary { transition: none !important; transform: none !important; }
 }

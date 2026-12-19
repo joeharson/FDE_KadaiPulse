@@ -219,6 +219,13 @@
     return "cv-" + Date.now() + "-" + Math.random().toString(16).slice(2, 10);
   }
 
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
   function formatDuration(sec) {
     const s = Math.max(0, Math.round(sec || 0));
     const m = Math.floor(s / 60);
@@ -1226,16 +1233,32 @@
          </div>`
       : brief.checklist.map((item) => renderChecklistItem(item, draft)).join("");
 
+    const locIcon =
+      preview.badge === "Verified"
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+        : preview.badge === "Location ambiguous"
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+
+    const stepLocCls = o.is_ambiguous_listing ? (draft.confirmed_outlet_ref ? "done" : "active") : preview.badge === "Verified" ? "done" : "active";
+    const stepConvCls = stepLocCls === "done" ? "active" : "";
+
     elDetail.innerHTML = `
+      <div class="kp-flow-steps" aria-label="Check-in steps">
+        <div class="kp-flow-pill ${stepLocCls}">1. Location</div>
+        <div class="kp-flow-pill ${stepConvCls}">2. Conversation</div>
+        <div class="kp-flow-pill">3. Save</div>
+      </div>
+
       <div class="banner ${preview.cls}">
-        <div class="inline-row" style="flex-wrap:wrap;gap:6px;">
-          <strong>Check-in: ${esc(preview.badge)}</strong>
+        <div class="kp-loc-head">
+          <span class="kp-loc-title">${locIcon}Check-in: ${esc(preview.badge)}</span>
           <span style="display:flex;gap:6px;align-items:center;">
             <span id="draft-status" class="draft-indicator" role="status">Draft saved</span>
-            <span id="live-timer" class="pill pill-slate">0s</span>
+            <span id="live-timer" class="pill pill-slate tabular">00:00</span>
           </span>
         </div>
-        <div class="mt-8">${esc(preview.msg)}</div>
+        <div class="mt-8" style="font-size:13px;">${esc(preview.msg)}</div>
         ${confirmHtml}
         ${gpsRetryBtn}
       </div>
@@ -1256,7 +1279,7 @@
     const timerEl = elDetail.querySelector("#live-timer");
     const tick = () => {
       const elapsed = (Date.now() - new Date(draft.started_at).getTime()) / 1000;
-      if (timerEl) timerEl.textContent = formatDuration(elapsed);
+      if (timerEl) timerEl.textContent = formatMMSS(elapsed);
     };
     tick();
     state.timerHandle = setInterval(tick, 1000);
@@ -1354,7 +1377,7 @@
     });
 
     setPrimaryCta(
-      `<button id="btn-save-visit" class="btn btn-primary" type="button">Save Visit</button>`,
+      `<button id="btn-save-visit" class="kp-btn-primary" type="button">Save Visit</button>`,
       (root) => {
         const b = root.querySelector("#btn-save-visit");
         if (b) b.addEventListener("click", submitVisit);
@@ -1577,61 +1600,63 @@
 
     const waUrl = buildWhatsAppRecapUrl(outlet, visit, checklistPayload);
     const waHtml = waUrl
-      ? `<div class="card">
-           <a id="btn-whatsapp-recap" class="btn btn-wa" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Send WhatsApp Recap (${esc(outlet.phone_clean)})</a>
-           <p class="muted" style="margin:6px 0 0;">Opens WhatsApp locally with pre-filled summary — no data is sent anywhere by this app.</p>
-         </div>`
-      : `<div class="card"><p class="muted" style="margin:0;">No valid 10-digit phone on file — WhatsApp recap unavailable.</p></div>`;
+      ? `<a id="btn-whatsapp-recap" class="kp-btn-quiet" style="width:100%;" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Send WhatsApp recap (${esc(outlet.phone_clean)})</a>
+         <p class="muted" style="margin:4px 0 0;font-size:12px;">Opens WhatsApp on your phone — no message is sent by KadaiPulse.</p>`
+      : `<p class="muted" style="margin:0;font-size:12px;">No valid 10-digit phone on file — WhatsApp recap unavailable.</p>`;
 
     const nearbyHtml = nearbyNext
       ? nearbyNext.has_coords
-        ? `<div class="card" id="nearby-next-card" role="region" aria-label="Nearby next outlets">
-             <p class="section-label">Nearby next (within ${Math.round(Number(nearbyNext.radius_m || 1500))} m, stored coords only)</p>
-             ${
-               nearbyNext.outlets.length
-                 ? nearbyNext.outlets
-                     .map(
-                       (n) => `<button type="button" class="nearby-card" data-nearby-outlet="${esc(n.outlet_code)}">
-                         <span><strong>#${n.rank_in_bdm} ${esc(n.outlet_name)}</strong> (${esc(n.outlet_code)})<br><span class="muted">${Math.round(n.distance_m)} m away · Score ${Number(n.priority_score).toFixed(1)}</span></span>
-                         <span class="pill pill-blue">Open</span>
-                       </button>`
-                     )
-                     .join("")
-                 : `<p class="muted" style="margin:4px 0 0;">${esc(nearbyNext.note)}</p>`
-             }
+        ? `<div class="kp-sheet mt-12" id="nearby-next-card" role="region" aria-label="Nearby next outlets">
+             <div class="kp-sec" style="padding:12px 16px;">
+               <p class="kp-eyebrow"><span>Nearby next · within ${Math.round(Number(nearbyNext.radius_m || 1500))} m (stored coords)</span></p>
+               ${
+                 nearbyNext.outlets.length
+                   ? nearbyNext.outlets
+                       .map(
+                         (n) => `<button type="button" class="kp-fu-row" style="padding:10px 0;border-bottom:1px solid var(--kp-hairline);" data-nearby-outlet="${esc(n.outlet_code)}">
+                           <span><strong>#${n.rank_in_bdm} ${esc(n.outlet_name)}</strong> (${esc(n.outlet_code)})<br><span class="muted">${Math.round(n.distance_m)} m away · Score ${Number(n.priority_score).toFixed(1)}</span></span>
+                           <span class="kp-badge kp-badge-tint">Open</span>
+                         </button>`
+                       )
+                       .join("")
+                   : `<p class="muted" style="margin:6px 0 0;">${esc(nearbyNext.note)}</p>`
+               }
+             </div>
            </div>`
-        : `<div class="card" id="nearby-next-card"><p class="section-label">Nearby next</p><p class="muted" style="margin:0;">${esc(nearbyNext.note)}</p></div>`
+        : `<div class="kp-sheet mt-12" id="nearby-next-card"><div class="kp-sec" style="padding:12px 16px;"><p class="kp-eyebrow">Nearby next</p><p class="muted" style="margin:4px 0 0;">${esc(nearbyNext.note)}</p></div></div>`
       : "";
 
     const nextStop = findNextOutlet(outlet.outlet_code);
     const nextBtn = nextStop
-      ? `<button id="btn-next-stop" class="btn btn-primary" type="button">Next Stop: #${nextStop.rank_in_bdm} ${esc(nextStop.outlet_name)}</button>`
-      : `<button id="btn-back-beat" class="btn btn-primary" type="button">Back to Today's Beat</button>`;
+      ? `<button id="btn-next-stop" class="kp-btn-primary" type="button">Next stop: #${nextStop.rank_in_bdm} ${esc(nextStop.outlet_name)}</button>`
+      : `<button id="btn-back-beat" class="kp-btn-primary" type="button">Back to Today's Beat</button>`;
+
+    const durMmSs = formatMMSS(visit.duration_seconds);
 
     elDetail.innerHTML = `
-      ${syncHtml}
-      ${refBanner}
-      <div class="card">
-        <div class="tag-row" style="margin-top:0;">
-          ${outcomePill}
-          <span class="pill pill-slate">Check-in: ${esc(visit.checkin_status)}</span>
-          ${visit.confirmation_source ? `<span class="pill pill-amber">${esc(visit.confirmation_source)}</span>` : ""}
+      <div class="kp-brief-wrap">
+        <div class="kp-flow-steps" aria-label="Check-in steps">
+          <div class="kp-flow-pill done">1. Location</div>
+          <div class="kp-flow-pill done">2. Conversation</div>
+          <div class="kp-flow-pill active">3. Save</div>
         </div>
-        <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">Computed duration</div>
-            <div class="kpi-val">${formatDuration(visit.duration_seconds)}</div>
+        <article class="kp-receipt" aria-label="Visit receipt">
+          <div class="kp-receipt-head ${offlineQueued ? "offline" : ""}">
+            <p class="kp-receipt-title">${offlineQueued ? "Queued on this device" : "Visit saved"}</p>
+            <p class="kp-receipt-sub">${offlineQueued ? "Will sync automatically when back online." : "Duration computed automatically from start to save."}</p>
           </div>
-          <div class="kpi-box">
-            <div class="kpi-label">Ref ID</div>
-            <div class="kpi-val" style="font-size:13px;word-break:break-all;">${esc(visit.client_visit_id.slice(0, 12))}</div>
-          </div>
-        </div>
+          <div class="kp-receipt-row"><span>Outlet</span><strong>${esc(outlet.outlet_name)} (${esc(outlet.outlet_code)})</strong></div>
+          <div class="kp-receipt-row"><span>Outcome</span><strong>${esc(visit.outcome_status === "completed" ? "Owner met · Done" : visit.outcome_status.replace("_", " ") + " · Revisit")}</strong></div>
+          <div class="kp-receipt-row"><span>Check-in status</span><strong>${esc(visit.checkin_status)}</strong></div>
+          ${visit.confirmed_outlet_ref ? `<div class="kp-receipt-row"><span>Confirmed at counter</span><strong>${esc(visit.confirmed_outlet_ref)} (${esc(visit.confirmation_source || "BDM-declared")})</strong></div>` : ""}
+          <div class="kp-receipt-row"><span>Duration (mm:ss)</span><strong class="tabular">${durMmSs}</strong></div>
+          <div class="kp-receipt-row"><span>Receipt ID</span><strong class="tabular">${esc(visit.client_visit_id.slice(0, 12))}</strong></div>
+        </article>
+        ${waHtml}
+        ${nearbyHtml}
+        ${nextStop ? `<div class="mt-12"><button id="btn-back-beat-2" class="kp-btn-quiet" style="width:100%;" type="button">Back to Today's Beat</button></div>` : ""}
+        <div class="detail-inline-cta"></div>
       </div>
-      ${waHtml}
-      ${nearbyHtml}
-      ${nextStop ? `<div class="row-gap"><button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button></div>` : ""}
-      <div class="detail-inline-cta"></div>
     `;
 
     elDetail.querySelectorAll("[data-nearby-outlet]").forEach((btn) => {
