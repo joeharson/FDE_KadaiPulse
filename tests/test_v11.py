@@ -203,7 +203,7 @@ def test_day_tally_api_and_ui_label(tmp_path: Path) -> None:
         }
 
     js = Path("app/static/app.js").read_text(encoding="utf-8")
-    assert "this device's date" in js
+    assert "Device date:" in js
     assert "day-tally" in js
 
 
@@ -224,7 +224,7 @@ def test_ux_polish_a11y_and_states() -> None:
     assert "min-height: 48px;" in css
     assert "min-width: 48px;" in css
     # Saved screen must not render a duplicate Back button when nextStop is null
-    assert 'nextStop ? `<div class="row-gap"><button id="btn-back-beat-2"' in js
+    assert 'nextStop ? `<div class="mt-12"><button id="btn-back-beat-2"' in js
     # Only renderVisit should wire [data-promise-status] (no dangling copies in renderBrief/renderSaved)
     assert js.count('querySelectorAll("[data-promise-status]")') == 1
 

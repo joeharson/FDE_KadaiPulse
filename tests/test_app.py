@@ -221,8 +221,8 @@ def test_qa_regression_guards() -> None:
     assert 'if (!keepDetail && state.view !== "beat") return;' in app_js
     # DEF-02: concise placeholder fits 360px
     assert 'placeholder="Search name, code, or type"' in app_js
-    # DEF-03: opaque white sticky footer for bright-sun readability
-    assert "background: #ffffff;" in styles
+    # DEF-03: opaque surface sticky footer for bright-sun readability
+    assert "background: var(--surface);" in styles
     assert "rgba(255, 255, 255, 0.96)" not in styles
     # DEF-04: Refresh GPS forces maximumAge: 0
     assert "maximumAge: forceFresh ? 0 : 15000" in app_js

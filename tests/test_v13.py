@@ -27,10 +27,11 @@ def test_design_system_manifest_no_cdn_no_sw() -> None:
     manifest = json.loads(Path("app/static/manifest.json").read_text(encoding="utf-8"))
     assert manifest["start_url"] == "/"
     assert Path("app/static/icon.svg").exists()
+    tokens_css = Path("app/static/tokens.css").read_text(encoding="utf-8")
     css = Path("app/static/styles.css").read_text(encoding="utf-8")
-    assert '[data-theme="dark"]' in css
+    assert '[data-theme="dark"]' in tokens_css
     assert ".bottom-tabs" in css
-    assert ".side-nav" in css
+    assert ".header-tabs" in css
     assert "prefers-reduced-motion: reduce" in css
     htmls = (
         Path("app/static/index.html").read_text(encoding="utf-8")
@@ -158,8 +159,8 @@ def test_bdm_features_followups_talktrack_nearby_recap(tmp_path: Path) -> None:
         # WhatsApp recap & Start-here wired in UI
         js = Path("app/static/app.js").read_text(encoding="utf-8")
         assert "https://wa.me/91" in js
-        assert "Start here" in js
-        assert "OA0812" in js and "BDM002" in js
+        assert "Open BDM002's beat" in js
+        assert "BDM002" in js
 
 
 def test_demo_replay_in_memory_only_never_writes_db(tmp_path: Path) -> None:

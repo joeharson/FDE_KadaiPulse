@@ -291,7 +291,7 @@ def test_polling_fallback_no_cdn_no_continuous_tracking() -> None:
     assert "EventSource(\"/api/events\")" in app_js
     assert "POLL_MS = 5000" in live_js
     assert "5000" in app_js
-    assert "Stream dropped — polling every 5s" in live_js
+    assert "Reconnecting — refreshing every 5s" in live_js
     assert "Stream dropped — polling every 5s" in app_js
     assert "No visits saved yet today" in live_js
     # No continuous GPS tracking anywhere!
