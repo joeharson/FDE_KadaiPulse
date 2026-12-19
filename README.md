@@ -16,7 +16,7 @@ python run.py
 
 - **Open in browser:** `http://127.0.0.1:8000` (use a narrow mobile viewport such as `360×640` or `360×800`).
 - **Optional flags:**
-  - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — shown in the top-right header badge.
+  - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — automatically rebuilds feature scores and re-seeds reference tables whenever the date changes (preserves `new_visits`); shown in the top-right header badge.
   - `--port 8000` (also via `PORT` env var)
   - `--host 0.0.0.0`
   - `--seed-only` — build cleaned CSVs and seed `data/app.db` without starting the server.
@@ -133,7 +133,6 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 - **Docker untested:** Docker is not installed on the build machine.
 - **Only 6 months of billing (`2026-02..07`)** and **no order-level or receivables data.**
 - **Untrusted legacy visit history (`2026-05..07`):** uniform-looking durations, `:00` exact check-in spikes (up to `14.3%` for `BDM007`), **260** off-territory burst rows, and **223** extra same-day duplicate rows.
-- **Changing `--as-of-date` on an already-built folder:** pass `--force-rebuild` as well, otherwise `run.py` reuses the existing `data/clean/outlet_priority_ranking.csv`.
 - **Corrupt browser storage (`cc_outbox_visits` set to a non-array JSON object):** reloading still renders the app safely, though queueing a new offline visit requires clearing site storage.
 - **Optional analysis/QA scripts (`scripts/temporal_backtest.py`, `scripts/qa_browser.py`, `scripts/release_audit_browser.py`):** import `numpy`, `scikit-learn`, and `websockets`, which are intentionally omitted from `requirements.txt` because the web app and `pytest` do not need them.
 - **Startup error messages for port-in-use / unwritable DB path:** exit with standard uvicorn `Errno 10048` / Python `OSError` messages rather than custom wrappers.

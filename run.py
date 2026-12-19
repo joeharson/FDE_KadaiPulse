@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -26,8 +27,32 @@ if sys.version_info < MIN_PYTHON:
 ROOT = Path(__file__).resolve().parent
 RAW_DIR = ROOT / "data" / "raw"
 CLEAN_DIR = ROOT / "data" / "clean"
-DB_PATH = ROOT / "data" / "app.db"
+DB_PATH = Path(os.environ.get("APP_DB_PATH", str(ROOT / "data" / "app.db")))
 REQ_FILE = ROOT / "requirements.txt"
+
+
+def _stored_clean_as_of(clean_dir: Path) -> str | None:
+    p = clean_dir / "phase2_summary.json"
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8")).get("as_of_date")
+    except Exception:
+        return None
+
+
+def _stored_db_as_of(db_path: Path) -> str | None:
+    if not db_path.exists():
+        return None
+    import sqlite3
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key='as_of_date'").fetchone()
+        return row[0] if row else None
+    except Exception:
+        return None
+    finally:
+        conn.close()
 
 
 def ensure_deps() -> None:
@@ -76,19 +101,27 @@ def main() -> None:
         from scripts.clean_data import run_pipeline
         run_pipeline(RAW_DIR, CLEAN_DIR)
 
-    # Step 2: Build features + baseline priority scores if missing or forced
-    if args.force_rebuild or not (CLEAN_DIR / "outlet_priority_ranking.csv").exists():
-        print(f"[run.py] Building features & scores as of {args.as_of_date}...")
+    # Step 2: Build features + baseline priority scores if missing, forced, or as-of date changed
+    clean_as_of = _stored_clean_as_of(CLEAN_DIR)
+    need_features = (
+        args.force_rebuild
+        or not (CLEAN_DIR / "outlet_priority_ranking.csv").exists()
+        or clean_as_of != args.as_of_date
+    )
+    if need_features:
+        print(f"[run.py] Building features & scores as of {args.as_of_date} (was {clean_as_of or 'missing'})...")
         from scripts.build_features_and_score import build_all
         build_all(CLEAN_DIR, args.as_of_date)
 
-    # Step 3: Seed SQLite DB (preserves existing new_visits unless force-rebuilding reference tables)
+    # Step 3: Seed SQLite DB (auto-reseeds reference tables when as-of date changes; preserves new_visits)
+    db_as_of = _stored_db_as_of(DB_PATH)
+    need_reseed = args.force_rebuild or need_features or db_as_of != args.as_of_date
     from app.db import seed_db
     info = seed_db(
         db_path=DB_PATH,
         clean_dir=CLEAN_DIR,
         as_of_date=args.as_of_date,
-        force_reseed=args.force_rebuild,
+        force_reseed=need_reseed,
     )
     print(f"[run.py] DB ready: {info}")
 
