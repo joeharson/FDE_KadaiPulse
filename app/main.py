@@ -200,6 +200,12 @@ def _build_talk_track(o: dict[str, Any], credit_label: str) -> dict[str, str]:
             "offer": "Start with a small trial refill of 2–3 fast movers and fix a follow-up date.",
         }
     if bucket == "volatile_or_sliding":
+        if v_prev > 0 and v_last / v_prev > 2.0:
+            return {
+                "say": f"Rebounded to {last_lakh} after {prev_lakh} the month before — what changed?",
+                "ask": "Was this a one-off bulk order, festival demand, or regular walk-ins picking up?",
+                "offer": "Check sell-through speed and plan a steady follow-up replenishment.",
+            }
         return {
             "say": f"Billing has been up and down (latest {last_lakh}, {visits_90d} visit(s) in 90d, old log).",
             "ask": "Are certain weeks stronger (payday / festival / EMI)?",

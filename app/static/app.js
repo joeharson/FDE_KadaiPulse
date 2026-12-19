@@ -875,13 +875,16 @@
     const o = data.outlet;
     setHeader(o.outlet_name, `${o.outlet_code} · ${o.type} · ${o.town}`, true);
 
-    const [bTxt, bCls] = kpBucketBadge(o.score_bucket);
-    const momTxt =
-      o.mom_pct_change == null
+    const rebound = isReboundOutlet(o);
+    const [bTxt, bCls] = rebound ? ["Rebounded", "kp-badge-ochre"] : kpBucketBadge(o.score_bucket);
+    const momTxt = rebound
+      ? `${inrShort(o.val_prev_month)} → ${inrShort(o.val_last_month)} rebound`
+      : o.mom_pct_change == null
         ? "No prior-month bill"
         : Math.abs(o.mom_pct_change * 100) < 0.5
           ? "Flat vs prev month"
           : `${o.mom_pct_change > 0 ? "+" : ""}${(o.mom_pct_change * 100).toFixed(0)}% vs prev month`;
+    const reasonText = formatCounterReason(o, data.as_of_date);
 
     const phoneIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.77.62 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.19a2 2 0 0 1 2.11-.45c.84.29 1.71.5 2.61.62A2 2 0 0 1 22 16.92z"/></svg>`;
     const phoneHtml = o.phone_clean
@@ -982,55 +985,79 @@
 
     elDetail.innerHTML = `
       <div class="kp-brief-wrap">
-        <article class="kp-sheet" aria-label="Outlet brief">
-          ${cacheSec}
-          ${pairSec}
-          <div class="kp-sec">
-            <p class="kp-eyebrow">
-              <span>${esc(data.as_of_date.slice(0, 7))} billing · 6-mo ${inrShort(o.total_value_6m)}</span>
-              <span class="kp-badge ${bCls}">${esc(bTxt)}</span>
-            </p>
-            <div class="kp-kpi-row">
-              <div>
-                <div class="kp-kpi-num">${inrShort(o.val_last_month)}</div>
-                <div class="kp-kpi-sub">${esc(momTxt)} · ${o.visits_nonburst_90d} visit(s) in 90d</div>
+        <div class="kp-brief-grid">
+          <div class="kp-brief-main">
+            <article class="kp-sheet" aria-label="Outlet brief">
+              ${cacheSec}
+              ${pairSec}
+              <div class="kp-sec">
+                <p class="kp-eyebrow">
+                  <span>${esc(data.as_of_date.slice(0, 7))} billing · 6-mo ${inrShort(o.total_value_6m)}</span>
+                  <span class="kp-badge ${bCls}">${esc(bTxt)}</span>
+                </p>
+                <div class="kp-kpi-row">
+                  <div>
+                    <div class="kp-kpi-num">${inrShort(o.val_last_month)}</div>
+                    <div class="kp-kpi-sub">${esc(momTxt)} · ${o.visits_nonburst_90d} visit(s) in 90d</div>
+                  </div>
+                  <div class="kp-spark-box">${renderBriefMiniSpark(data.billing_6m)}</div>
+                </div>
+                <p class="kp-say-first"><span class="kp-say-label">Say this first</span>${esc(reasonText)}</p>
               </div>
-              <div class="kp-spark-box">${renderBriefMiniSpark(data.billing_6m)}</div>
-            </div>
-            <p class="kp-say-first"><span class="kp-say-label">Say this first</span>${esc(o.counter_reason)}</p>
-          </div>
-
-          ${lpSec}
-          ${ttSec}
-
-          <div class="kp-sec">
-            <div class="kp-owner-row">
-              <div>
-                <p class="kp-eyebrow">Owner (display only)</p>
-                <p class="kp-owner-name">${esc(o.owner_name)}</p>
+              ${lpSec}
+              ${ttSec}
+              <div class="kp-sec">
+                <div class="kp-owner-row">
+                  <div>
+                    <p class="kp-eyebrow">Owner (display only)</p>
+                    <p class="kp-owner-name">${esc(o.owner_name)}</p>
+                  </div>
+                  ${phoneHtml}
+                </div>
               </div>
-              ${phoneHtml}
-            </div>
+            </article>
+            <div class="detail-inline-cta"></div>
           </div>
-
-          <div class="kp-sec">
-            <p class="kp-eyebrow"><span>Credit terms</span><span>${esc(o.credit_label)}</span></p>
-            <p style="margin:4px 0 0;font-size:12px;color:var(--kp-muted);">No receivables ledger available — never guess an amount owed.</p>
-          </div>
-
-          ${lvSec}
-          ${mismatchSec}
-
-          <div class="kp-sec">
-            <details class="kp-details">
-              <summary>${esc(mapSummaryLabel)}</summary>
-              <div class="kp-details-body">${mapInner}</div>
-            </details>
-          </div>
-
-          ${sbSec}
-        </article>
-        <div class="detail-inline-cta"></div>
+          <aside class="kp-brief-side" aria-label="Outlet details and nearby pins">
+            <article class="kp-sheet">
+              <div class="kp-sec">
+                <details class="kp-details">
+                  <summary>Details (credit, last remark, rank)</summary>
+                  <div class="kp-details-body" style="padding-top:10px;">
+                    <p style="margin:0 0 8px;color:var(--kp-ink);"><strong>Credit terms:</strong> ${esc(o.credit_label)}<br><span style="font-size:12px;color:var(--kp-muted);">No receivables ledger available — never guess an amount owed.</span></p>
+                    ${
+                      o.status_billing_mismatch
+                        ? `<p style="margin:0 0 8px;color:var(--kp-ochre);"><strong>Status note:</strong> Master says <em>${esc(o.status_clean)}</em>, which conflicts with actual billing.</p>`
+                        : ""
+                    }
+                    ${
+                      lv
+                        ? `<p style="margin:0 0 8px;color:var(--kp-ink);"><strong>Last remark (old log, not verified · ${esc(lv.visit_date)}):</strong> ${esc(lv.remarks)}<br><span style="font-size:12px;color:var(--kp-muted);">${esc(lv.purpose)} · Duration: ${lv.duration_missing ? "not recorded" : esc(lv.duration_mins) + " min (unreliable)"}</span></p>`
+                        : `<p style="margin:0 0 8px;color:var(--kp-muted);">No non-burst visit in the old log (not verified).</p>`
+                    }
+                    ${
+                      sb
+                        ? `<p style="margin:8px 0 4px;color:var(--kp-ink);"><strong>Rank breakdown (Score ${Number(o.priority_score).toFixed(1)}):</strong></p>
+                           <div class="kp-factor-line">
+                             <div class="kp-factor-item"><strong>${Number(sb.value_at_stake).toFixed(3)}</strong>Value</div>
+                             <div class="kp-factor-item"><strong>${Number(sb.lapse_risk).toFixed(3)}</strong>Lapse</div>
+                             <div class="kp-factor-item"><strong>${Number(sb.neglect_factor).toFixed(3)}</strong>Neglect</div>
+                           </div>
+                           <p style="margin:6px 0 0;font-size:12px;">100 × ${Number(sb.value_at_stake).toFixed(3)} × ${Number(sb.lapse_risk).toFixed(3)} × ${Number(sb.neglect_factor).toFixed(3)} = ${Number(sb.priority_score).toFixed(1)}</p>`
+                        : ""
+                    }
+                  </div>
+                </details>
+              </div>
+              <div class="kp-sec">
+                <details class="kp-details">
+                  <summary>${esc(mapSummaryLabel)}</summary>
+                  <div class="kp-details-body">${mapInner}</div>
+                </details>
+              </div>
+            </article>
+          </aside>
+        </div>
       </div>
     `;
 
