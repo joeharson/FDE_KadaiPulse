@@ -23,6 +23,7 @@
     draft: null,
     savedResult: null,
     timerHandle: null,
+    searchDebounce: null,
   };
 
   const elApp = document.getElementById("app");
@@ -175,6 +176,10 @@
       clearInterval(state.timerHandle);
       state.timerHandle = null;
     }
+    if (state.searchDebounce) {
+      clearTimeout(state.searchDebounce);
+      state.searchDebounce = null;
+    }
   }
 
   elBack.addEventListener("click", () => {
@@ -261,12 +266,14 @@
       const res = await fetch(`/api/bdms/${encodeURIComponent(bdmCode)}/beat?${qs.toString()}`);
       if (!res.ok) throw new Error("beat failed");
       const data = await res.json();
+      if (state.view !== "beat" || state.bdmCode !== bdmCode) return;
       state.asOfDate = data.as_of_date;
       state.bdmInfo = data.bdm;
       state.beatData = data;
       if (!q && !includeAll) setLS(LS_BEAT(bdmCode), data);
       renderBeat(data, false);
     } catch {
+      if (state.view !== "beat" || state.bdmCode !== bdmCode) return;
       const cached = getLS(LS_BEAT(bdmCode));
       if (cached) {
         state.beatData = cached;
@@ -347,10 +354,12 @@
     });
 
     const inp = document.getElementById("beat-search");
-    let t = null;
     inp.addEventListener("input", () => {
-      clearTimeout(t);
-      t = setTimeout(() => loadBeat(state.bdmCode, state.includeAll, inp.value.trim()), 260);
+      if (state.searchDebounce) clearTimeout(state.searchDebounce);
+      state.searchDebounce = setTimeout(() => {
+        state.searchDebounce = null;
+        if (state.view === "beat") loadBeat(state.bdmCode, state.includeAll, inp.value.trim());
+      }, 260);
     });
 
     const btnAll = document.getElementById("btn-show-all");
