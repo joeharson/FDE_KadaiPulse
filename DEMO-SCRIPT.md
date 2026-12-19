@@ -32,7 +32,7 @@
 - **Clicks:**
   1. Tap **`Prakash M · BDM002 · Madurai`**.
   2. Point briefly at the default **Top 7** stops (median 7 visits/day in the data).
-  3. Type **`OA0812`** into the search box (`Search name, code, or type`).
+  3. Type **`OA0812`** into the search box (`Search name, code, or type`) — *or tap **`Show all 64 outlets`** and scroll down (`OA0812` is rank **`#13`**, outside the default Top 7)*.
 - **Point to on screen:**
   - `#13 · Meenakshi Traders - Branch`, score **`8.8`**, pill `Steady`, `Mobile Specialist`.
   - Reason line: *"Steady partner (Rs 45.1L in 2026-07, avg Rs 27.4L/mo) — confirm stock levels and next order."*
