@@ -1555,6 +1555,11 @@
         }
       });
       es.onerror = () => updateStreamUi(false, "Stream dropped — polling every 5s");
+      window.addEventListener("beforeunload", () => {
+        try {
+          if (state.sse) state.sse.close();
+        } catch {}
+      });
     } catch {
       updateStreamUi(false, "Stream dropped — polling every 5s");
     }

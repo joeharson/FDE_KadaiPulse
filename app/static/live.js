@@ -222,6 +222,11 @@
       es.onerror = () => {
         setStreamState(false, "Stream dropped — polling every 5s");
       };
+      window.addEventListener("beforeunload", () => {
+        try {
+          if (es) es.close();
+        } catch {}
+      });
     } catch {
       setStreamState(false, "Stream dropped — polling every 5s");
     }
