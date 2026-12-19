@@ -4,8 +4,8 @@
   "description": "The Counter Conversation — field beat tool for Tamil Nadu iPhone BDMs.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f2eb",
-  "theme_color": "#1f1b16",
+  "background_color": "#F5F5F5",
+  "theme_color": "#4D4A42",
   "icons": [
     {
       "src": "/static/icon.svg",

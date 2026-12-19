@@ -5,10 +5,10 @@
   "use strict";
 
   const TYPE_COLORS = {
-    "General Trade": "#9a3412",
-    "Mobile Specialist": "#6b6156",
-    "Multi-Yard": "#a89f92",
-    "Premium Reseller": "#cdc4b7",
+    "General Trade": "#4D4A42",
+    "Mobile Specialist": "#D4B37D",
+    "Multi-Yard": "#8C887D",
+    "Premium Reseller": "#C0C0C0",
   };
 
   const state = {

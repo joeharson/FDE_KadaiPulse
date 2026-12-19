@@ -1,107 +1,4 @@
-:root {
-  /* Color tokens — KadaiPulse Light (60-30-10 warm paper + single terracotta accent) */
-  --bg: #f6f2eb;
-  --surface: #ffffff;
-  --surface-alt: #efe9df;
-  --topbar-bg: #1f1b16;
-  --topbar-ink: #f6f2eb;
-  --topbar-sub: #dfd7cb;
-  --ink: #1f1b16;
-  --muted: #574f45;
-  --line: #dfd7cb;
-  --border-strong: #8d8274;
-  --primary: #9a3412;
-  --primary-dark: #7c2d12;
-  --primary-ink: #ffffff;
-  --accent-soft: #f6ebe5;
-  --accent-ink: #9a3412;
-  --blue-bg: #efe9df;
-  --blue-ink: #1f1b16;
-  --green: #3f5222;
-  --green-bg: #edf1e4;
-  --green-border: #6b7f48;
-  --amber: #784c0b;
-  --amber-bg: #f8efe0;
-  --amber-border: #b37c2a;
-  --red: #842a21;
-  --red-bg: #f7e6e4;
-  --red-border: #b54d42;
-  --slate-ink: #574f45;
-  --slate-bg: #efe9df;
-  --scrim: rgba(31, 27, 22, 0.45);
-  --btn-call-bg: #ffffff;
-  --btn-wa-bg: #3f5222;
-  --score-bg: #1f1b16;
-  --score-ink: #f6f2eb;
-
-  /* Spacing scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-
-  /* Radius scale */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius: 14px;
-  --radius-lg: 16px;
-  --radius-pill: 999px;
-
-  /* Type scale (system fonts only — zero downloads) */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-base: 15px;
-  --text-md: 17px;
-  --text-lg: 20px;
-  --text-xl: 26px;
-
-  /* Elevation scale */
-  --shadow-sm: none;
-  --shadow-md: 0 2px 8px rgba(31, 27, 22, 0.08);
-  --shadow-lg: 0 -6px 24px rgba(31, 27, 22, 0.14);
-}
-
-[data-theme="dark"] {
-  --bg: #141210;
-  --surface: #1e1b18;
-  --surface-alt: #28241f;
-  --topbar-bg: #0e0c0a;
-  --topbar-ink: #f5f0e8;
-  --topbar-sub: #c7beb2;
-  --ink: #f5f0e8;
-  --muted: #c7beb2;
-  --line: #3a342d;
-  --border-strong: #6b6156;
-  --primary: #e2885c;
-  --primary-dark: #c96f45;
-  --primary-ink: #141210;
-  --accent-soft: #2e2019;
-  --accent-ink: #f0a07a;
-  --blue-bg: #28241f;
-  --blue-ink: #f5f0e8;
-  --green: #c1d69c;
-  --green-bg: #212718;
-  --green-border: #6f884c;
-  --amber: #e8c47a;
-  --amber-bg: #2c2214;
-  --amber-border: #a57933;
-  --red: #efaca4;
-  --red-bg: #301b19;
-  --red-border: #b3554b;
-  --slate-ink: #c7beb2;
-  --slate-bg: #28241f;
-  --scrim: rgba(14, 12, 10, 0.72);
-  --btn-call-bg: #1e1b18;
-  --btn-wa-bg: #3f5222;
-  --score-bg: #28241f;
-  --score-ink: #f5f0e8;
-  --shadow-sm: none;
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 -8px 28px rgba(0, 0, 0, 0.55);
-}
+/* Tokens live in app/static/tokens.css (single source of truth) */
 
 * { box-sizing: border-box; }
 
@@ -1520,55 +1417,7 @@ summary:focus-visible {
   }
 }
 
-/* =====================================================================
- * v1.4 KadaiPulse Design Tokens & Brief Screen (checkpoint preview)
- * 60-30-10: warm paper bg, white/ink surface, single terracotta accent.
- * ===================================================================== */
-:root {
-  --kp-bg: #f6f2eb;
-  --kp-surface: #ffffff;
-  --kp-tint: #efe9df;
-  --kp-hairline: #dfd7cb;
-  --kp-ink: #1f1b16;
-  --kp-muted: #574f45;
-  --kp-accent: #9a3412;
-  --kp-accent-ink: #ffffff;
-  --kp-accent-text: #9a3412;
-  --kp-olive: #3f5222;
-  --kp-olive-bg: #edf1e4;
-  --kp-ochre: #784c0b;
-  --kp-ochre-bg: #f8efe0;
-  --kp-brick: #842a21;
-  --kp-brick-bg: #f7e6e4;
-  --kp-topbar-bg: #1f1b16;
-  --kp-topbar-ink: #f6f2eb;
-  --kp-shadow-sheet: 0 -6px 24px rgba(31, 27, 22, 0.14);
-  --kp-r-sm: 8px;
-  --kp-r-md: 12px;
-  --kp-r-lg: 16px;
-  --kp-r-pill: 999px;
-}
-
-[data-theme="dark"] {
-  --kp-bg: #141210;
-  --kp-surface: #1e1b18;
-  --kp-tint: #28241f;
-  --kp-hairline: #3a342d;
-  --kp-ink: #f5f0e8;
-  --kp-muted: #c7beb2;
-  --kp-accent: #e2885c;
-  --kp-accent-ink: #141210;
-  --kp-accent-text: #f0a07a;
-  --kp-olive: #c1d69c;
-  --kp-olive-bg: #212718;
-  --kp-ochre: #e8c47a;
-  --kp-ochre-bg: #2c2214;
-  --kp-brick: #efaca4;
-  --kp-brick-bg: #301b19;
-  --kp-topbar-bg: #0e0c0a;
-  --kp-topbar-ink: #f5f0e8;
-  --kp-shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.55);
-}
+/* All KadaiPulse tokens imported from app/static/tokens.css */
 
 /* Warm paper canvas & calm topbar */
 body {
@@ -1879,21 +1728,21 @@ body {
 }
 
 .asof-badge {
-  background: #2e2923;
-  color: #f6f2eb;
-  border-color: #6b6156;
+  background: var(--topbar-btn-bg);
+  color: var(--topbar-ink);
+  border-color: var(--border-strong);
 }
 
 .icon-btn {
-  background: #2e2923;
-  color: #f6f2eb;
-  border-color: #6b6156;
+  background: var(--topbar-btn-bg);
+  color: var(--topbar-ink);
+  border-color: var(--border-strong);
 }
 
 .theme-btn {
-  background: #2e2923;
-  color: #f6f2eb;
-  border-color: #6b6156;
+  background: var(--topbar-btn-bg);
+  color: var(--topbar-ink);
+  border-color: var(--border-strong);
 }
 
 .card, .tally-strip, .bdm-btn, .beat-card {
@@ -1915,7 +1764,7 @@ body {
 
 .btn-wa {
   background: var(--btn-wa-bg);
-  color: #f6f2eb;
+  color: var(--btn-wa-ink);
   border-color: transparent;
 }
 
@@ -1948,7 +1797,7 @@ summary:focus-visible,
 
 .topbar button:focus-visible,
 .topbar a:focus-visible {
-  outline-color: #e2885c;
+  outline-color: var(--sand-text-dark-bg);
 }
 
 /* ---- v1.4 Welcome Screen ---- */

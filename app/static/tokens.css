@@ -1,0 +1,180 @@
+/* KadaiPulse Design Tokens — SINGLE SOURCE OF TRUTH (v1.4 Sand / Ink / Silver / Mist)
+ * Base palette: sand #D4B37D, ink #4D4A42, silver #C0C0C0, mist #F5F5F5.
+ * 60-30-10: 60% mist (light) / night (dark), 30% white surfaces & ink, 10% sand accent.
+ * Hard rules:
+ *  - Never use #D4B37D or #C0C0C0 as text on light surfaces (1.83:1 / 1.67:1 on mist).
+ *  - Text on #D4B37D fills MUST be #2B2924 (7.29:1), never #4D4A42 (4.44:1).
+ *  - Sand-coloured text on #4D4A42 ink surfaces MUST be #E3C99A (5.51:1), never #D4B37D (4.44:1).
+ */
+
+:root {
+  /* Core palette */
+  --sand: #D4B37D;
+  --sand-text-dark-bg: #E3C99A;
+  --ink-base: #4D4A42;
+  --silver: #C0C0C0;
+  --mist: #F5F5F5;
+
+  /* Light theme semantic tokens */
+  --bg: #F5F5F5;
+  --surface: #FFFFFF;
+  --surface-alt: #ECEAE5;
+  --topbar-bg: #4D4A42;
+  --topbar-ink: #F5F5F5;
+  --topbar-sub: #E8E6E0;
+  --topbar-btn-bg: #3C3A33;
+  --ink: #2B2924;
+  --muted: #4D4A42;
+  --line: #C0C0C0;
+  --hairline: #C0C0C0;
+  --border-strong: #6F6B60;
+
+  /* Accent (10%): primary button, active tab, single key figure */
+  --primary: #D4B37D;
+  --primary-dark: #C29F67;
+  --primary-ink: #2B2924;
+  --accent-soft: #F3ECDF;
+  --accent-ink: #7A5C26;
+  --blue-bg: #ECEAE5;
+  --blue-ink: #2B2924;
+
+  /* Status tokens (muted olive, ochre, brick — always paired with icon + word) */
+  --olive: #3D4C26;
+  --olive-bg: #ECEFE6;
+  --olive-border: #6E7E53;
+  --ochre: #6E4F1B;
+  --ochre-bg: #F5EFE2;
+  --ochre-border: #9E7C41;
+  --brick: #7A2E26;
+  --brick-bg: #F4E7E5;
+  --brick-border: #A8544B;
+
+  /* Legacy aliases mapped to new semantic tokens */
+  --green: var(--olive);
+  --green-bg: var(--olive-bg);
+  --green-border: var(--olive-border);
+  --amber: var(--ochre);
+  --amber-bg: var(--ochre-bg);
+  --amber-border: var(--ochre-border);
+  --red: var(--brick);
+  --red-bg: var(--brick-bg);
+  --red-border: var(--brick-border);
+  --slate-ink: var(--muted);
+  --slate-bg: var(--surface-alt);
+  --btn-call-bg: #FFFFFF;
+  --btn-wa-bg: #3D4C26;
+  --btn-wa-ink: #F5F5F5;
+  --score-bg: #2B2924;
+  --score-ink: #F5F5F5;
+  --scrim: rgba(31, 29, 25, 0.48);
+
+  /* Brief/component --kp-* aliases pointing to single token definitions */
+  --kp-bg: var(--bg);
+  --kp-surface: var(--surface);
+  --kp-tint: var(--surface-alt);
+  --kp-hairline: var(--hairline);
+  --kp-ink: var(--ink);
+  --kp-muted: var(--muted);
+  --kp-accent: var(--primary);
+  --kp-accent-ink: var(--primary-ink);
+  --kp-accent-text: var(--accent-ink);
+  --kp-olive: var(--olive);
+  --kp-olive-bg: var(--olive-bg);
+  --kp-ochre: var(--ochre);
+  --kp-ochre-bg: var(--ochre-bg);
+  --kp-brick: var(--brick);
+  --kp-brick-bg: var(--brick-bg);
+  --kp-topbar-bg: var(--topbar-bg);
+  --kp-topbar-ink: var(--topbar-ink);
+
+  /* Chart tones (ink, sand, derived stone, derived pale mist-grey — separated by 2px gap + legend) */
+  --chart-1: #4D4A42;
+  --chart-2: #D4B37D;
+  --chart-3: #8C887D;
+  --chart-4: #C0C0C0;
+  --chart-highlight: #7A5C26;
+
+  /* Spacing scale */
+  --space-1: clamp(3px, 0.6vw, 4px);
+  --space-2: clamp(6px, 1vw, 8px);
+  --space-3: clamp(10px, 1.4vw, 12px);
+  --space-4: clamp(14px, 1.8vw, 16px);
+  --space-5: clamp(18px, 2.2vw, 20px);
+  --space-6: clamp(20px, 2.8vw, 24px);
+
+  /* Radius scale */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius: 14px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --kp-r-sm: var(--radius-sm);
+  --kp-r-md: var(--radius-md);
+  --kp-r-lg: var(--radius-lg);
+  --kp-r-pill: var(--radius-pill);
+
+  /* Type scale (system fonts only) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: clamp(15px, 1.1vw, 16px);
+  --text-md: clamp(16px, 1.3vw, 18px);
+  --text-lg: clamp(19px, 1.6vw, 22px);
+  --text-xl: clamp(23px, 2.2vw, 28px);
+  --text-kpi: clamp(26px, 2.6vw, 32px);
+
+  /* Elevation (minimal: 1px hairlines, shadow reserved for drawers/sheets) */
+  --shadow-sm: none;
+  --shadow-md: 0 2px 10px rgba(31, 29, 25, 0.10);
+  --shadow-lg: 0 -6px 24px rgba(31, 29, 25, 0.16);
+  --kp-shadow-sheet: var(--shadow-lg);
+}
+
+[data-theme="dark"] {
+  --bg: #1F1D19;
+  --surface: #2A2722;
+  --surface-alt: #36322B;
+  --topbar-bg: #34312B;
+  --topbar-ink: #F5F5F5;
+  --topbar-sub: #D5D1C8;
+  --topbar-btn-bg: #45423A;
+  --ink: #F5F5F5;
+  --muted: #C0C0C0;
+  --line: #524E45;
+  --hairline: #524E45;
+  --border-strong: #7C776C;
+
+  --primary: #D4B37D;
+  --primary-dark: #E3C99A;
+  --primary-ink: #2B2924;
+  --accent-soft: #3B3325;
+  --accent-ink: #E3C99A;
+  --blue-bg: #36322B;
+  --blue-ink: #F5F5F5;
+
+  --olive: #C6D4AE;
+  --olive-bg: #252B1D;
+  --olive-border: #6F8254;
+  --ochre: #E6CFA2;
+  --ochre-bg: #302718;
+  --ochre-border: #9E8048;
+  --brick: #EBB3AC;
+  --brick-bg: #35201E;
+  --brick-border: #9E564E;
+
+  --btn-call-bg: #2A2722;
+  --btn-wa-bg: #3D4C26;
+  --btn-wa-ink: #F5F5F5;
+  --score-bg: #36322B;
+  --score-ink: #F5F5F5;
+  --scrim: rgba(10, 9, 8, 0.72);
+
+  --chart-1: #C0C0C0;
+  --chart-2: #D4B37D;
+  --chart-3: #858074;
+  --chart-4: #5C574D;
+  --chart-highlight: #E3C99A;
+
+  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 -8px 28px rgba(0, 0, 0, 0.60);
+}
