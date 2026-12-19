@@ -874,3 +874,125 @@ summary:focus-visible {
   border-radius: 999px;
   transition: width 0.25s ease;
 }
+
+/* BDM v1.2 polish: progress ring, rank explainer, mini-map, toast */
+.tally-top-flex {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-ring-wrap {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-ring-label {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.05;
+}
+
+.tally-top-flex .tally-grid {
+  flex: 1;
+  min-width: 0;
+}
+
+.rank-details {
+  margin-top: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.rank-details summary {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e3a8a;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.rank-breakdown-body {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.factor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.factor-box {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.factor-val {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.factor-lbl {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.minimap-wrap {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 8px;
+  margin-top: 8px;
+}
+
+.minimap-svg {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 86px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: #0f172a;
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  max-width: calc(100vw - 24px);
+  text-align: center;
+}
+
+@media (min-width: 600px) {
+  .toast {
+    bottom: 24px;
+  }
+}

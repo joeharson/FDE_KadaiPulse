@@ -19,6 +19,7 @@
     bdmInfo: null,
     beatData: null,
     includeAll: false,
+    beatFilter: "all", // all | slipping | revisit | duplicates
     searchQuery: "",
     selectedOutletCode: null,
     brief: null,
@@ -26,11 +27,133 @@
     timerHandle: null,
     searchDebounce: null,
     briefSeq: 0,
+    toastTimer: null,
     sse: null,
     sseConnected: false,
     sseLabel: "Connecting live…",
     pollTimer: null,
   };
+
+  const elToast = document.getElementById("toast");
+
+  function showToast(msg) {
+    if (!elToast) return;
+    elToast.textContent = msg;
+    elToast.classList.remove("hidden");
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => elToast.classList.add("hidden"), 2800);
+  }
+
+  function vibrateShort() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(40);
+    } catch {}
+  }
+
+  function skeletonHtml(count = 3) {
+    return Array.from({ length: count })
+      .map(
+        () => `<div class="card skeleton-card" aria-hidden="true">
+                 <div class="skel skel-lg"></div>
+                 <div class="skel"></div>
+                 <div class="skel skel-sm"></div>
+               </div>`
+      )
+      .join("");
+  }
+
+  function renderProgressRing(done, target) {
+    const t = Math.max(1, Number(target || 7));
+    const d = Math.max(0, Number(done || 0));
+    const pct = Math.min(1, d / t);
+    const r = 24;
+    const circ = 2 * Math.PI * r;
+    const offset = circ * (1 - pct);
+    return `<div class="progress-ring-wrap" role="img" aria-label="Beat progress: ${d} of ${t} done today">
+      <svg width="60" height="60" viewBox="0 0 60 60">
+        <circle cx="30" cy="30" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="6"/>
+        <circle cx="30" cy="30" r="${r}" fill="none" stroke="#166534" stroke-width="6"
+          stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+          transform="rotate(-90 30 30)"/>
+      </svg>
+      <span class="progress-ring-label">${d}/${t}</span>
+    </div>`;
+  }
+
+  function renderNeighbourMap(nm) {
+    if (!nm) return "";
+    if (!nm.has_coords) {
+      const noCoordPeers = (nm.neighbours || [])
+        .map(
+          (n) =>
+            `<li><strong>${esc(n.outlet_name)}</strong> (${esc(n.outlet_code)}) — ${
+              n.relation === "paired_duplicate" ? "possible duplicate (name + phone match)" : "nearby"
+            }, no GPS coordinates</li>`
+        )
+        .join("");
+      return `<div class="card">
+        <p class="section-label">Neighbour mini-map (${Number(nm.radius_m || 50)} m radius)</p>
+        <div class="banner banner-slate" style="margin:6px 0 0;">
+          <strong>No GPS coordinates on file</strong> for ${esc(nm.self.outlet_code)}. Cannot draw a coordinate mini-map — check-in stays <em>unverifiable</em> or <em>location_ambiguous</em> if paired.
+        </div>
+        ${noCoordPeers ? `<ul class="muted" style="margin:8px 0 0;padding-left:18px;">${noCoordPeers}</ul>` : ""}
+      </div>`;
+    }
+
+    const rMeters = Number(nm.radius_m || 50);
+    const W = 280;
+    const H = 200;
+    const cx = W / 2;
+    const cy = H / 2;
+    const maxRpx = 70;
+    const scale = maxRpx / rMeters;
+
+    const peerEls = (nm.neighbours || []).map((n, i) => {
+      if (!n.has_coords) return "";
+      let dx = Number(n.dx_m || 0) * scale;
+      let dy = -Number(n.dy_m || 0) * scale; // SVG y grows down
+      const isZero = Number(n.distance_m || 0) === 0;
+      if (isZero) {
+        // Offset visually so overlapping 0.0 m pins remain distinct & readable
+        const ang = (i * 0.9) + 0.55;
+        dx = Math.cos(ang) * 18;
+        dy = Math.sin(ang) * 18;
+      }
+      const px = Math.max(24, Math.min(W - 24, cx + dx));
+      const py = Math.max(20, Math.min(H - 22, cy + dy));
+      const distLbl = isZero ? "0.0 m (same pin)" : `${Number(n.distance_m).toFixed(1)} m`;
+      const anchor = px >= cx ? "start" : "end";
+      const tx = px + (px >= cx ? 9 : -9);
+      return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3 2"/>
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
+              <text x="${tx.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="#78350f">${esc(n.outlet_code)}: ${distLbl}</text>`;
+    });
+
+    const listNote = (nm.neighbours || []).length
+      ? (nm.neighbours || [])
+          .map((n) => `<li><strong>${esc(n.outlet_code)}</strong> (${esc(n.outlet_name)}) — ${n.distance_m == null ? "no coords" : `${Number(n.distance_m).toFixed(1)} m`}</li>`)
+          .join("")
+      : "";
+
+    return `<div class="card">
+      <p class="section-label">Neighbour mini-map (${rMeters} m radius)</p>
+      <div class="minimap-wrap">
+        <svg viewBox="0 0 ${W} ${H}" class="minimap-svg" role="img" aria-label="Inline coordinate map showing ${esc(nm.self.outlet_code)} and neighbours within ${rMeters} metres">
+          <circle cx="${cx}" cy="${cy}" r="${maxRpx}" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="${cx}" y="${cy - maxRpx - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">${rMeters} m radius</text>
+          <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="9" fill="#334155">N ↑</text>
+          ${peerEls.join("")}
+          <circle cx="${cx}" cy="${cy}" r="7" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/>
+          <text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">${esc(nm.self.outlet_code)} (this outlet)</text>
+        </svg>
+      </div>
+      ${
+        listNote
+          ? `<ul class="muted" style="margin:8px 0 0;padding-left:18px;">${listNote}</ul>`
+          : `<p class="muted" style="margin:6px 0 0;">No other outlets within ${rMeters} m of this pin.</p>`
+      }
+    </div>`;
+  }
 
   const elShell = document.getElementById("shell");
   const elList = document.getElementById("pane-list");
@@ -259,7 +382,7 @@
     setHeader("Counter Conversation", "Pick your name to open today's beat", false);
     setPrimaryCta("");
     elDetail.innerHTML = "";
-    elList.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
+    elList.innerHTML = skeletonHtml(4);
     try {
       const res = await fetch("/api/bdms");
       if (!res.ok) throw new Error("Failed to load BDMs");
@@ -301,8 +424,14 @@
       .join("");
     elList.innerHTML = `
       <div class="card">
-        <p class="section-label">Who is on the beat today?</p>
-        <p class="hint">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in historical logs).</p>
+        <div class="inline-wrap">
+          <p class="section-label" style="margin:0;">Who is on the beat today?</p>
+          <nav class="subnav" aria-label="Other pages">
+            <a href="/live" class="nav-pill" style="font-size:13px;padding:6px 12px;">Live Board</a>
+            <a href="/analytics" class="nav-pill" style="font-size:13px;padding:6px 12px;">Analytics</a>
+          </nav>
+        </div>
+        <p class="hint" style="margin-top:6px;">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in old log (not verified)).</p>
       </div>
       <div class="bdm-grid">${cards}</div>
     `;
@@ -311,15 +440,16 @@
         const code = btn.getAttribute("data-bdm");
         setLS(LS_BDM, code);
         state.includeAll = false;
+        state.beatFilter = "all";
         state.searchQuery = "";
         state.selectedOutletCode = null;
-        loadBeat(code, false, "", false);
+        loadBeat(code, false, "", false, "all");
       });
     });
   }
 
   // ---- S2: Today's Beat ----
-  async function loadBeat(bdmCode, includeAll = false, q = "", keepDetail = false) {
+  async function loadBeat(bdmCode, includeAll = false, q = "", keepDetail = false, filter = state.beatFilter) {
     if (!keepDetail) {
       stopTimer();
       setView("beat");
@@ -329,12 +459,17 @@
     state.bdmCode = bdmCode;
     state.includeAll = includeAll;
     state.searchQuery = q;
+    state.beatFilter = filter || "all";
+    if (!state.beatData || !keepDetail) {
+      elList.innerHTML = skeletonHtml(3);
+    }
 
     const qs = new URLSearchParams({
       limit: "7",
       include_all: includeAll ? "true" : "false",
       q: q || "",
       date: deviceDateISO(),
+      filter: state.beatFilter,
     });
     try {
       const res = await fetch(`/api/bdms/${encodeURIComponent(bdmCode)}/beat?${qs.toString()}`);
@@ -432,15 +567,19 @@
       collected_rs: 0,
       next_order_units: 0,
     };
+    const prog = data.beat_progress || { done_distinct: tally.done, target: Math.min(7, data.total_in_territory || 7) };
     const tallyHtml = `
       <div class="tally-strip" id="day-tally" role="region" aria-label="Today's tally">
-        <div class="tally-grid">
-          <div class="tally-cell"><span class="tally-val">${tally.done}</span><span class="tally-lbl">Done</span></div>
-          <div class="tally-cell"><span class="tally-val">${tally.attempts}</span><span class="tally-lbl">Attempts</span></div>
-          <div class="tally-cell"><span class="tally-val">${esc(inrShort(tally.collected_rs))}</span><span class="tally-lbl">Collected</span></div>
-          <div class="tally-cell"><span class="tally-val">${tally.next_order_units}</span><span class="tally-lbl">Order units</span></div>
+        <div class="tally-top-flex">
+          ${renderProgressRing(prog.done_distinct, prog.target)}
+          <div class="tally-grid">
+            <div class="tally-cell"><span class="tally-val">${tally.done}</span><span class="tally-lbl">Done</span></div>
+            <div class="tally-cell"><span class="tally-val">${tally.attempts}</span><span class="tally-lbl">Attempts</span></div>
+            <div class="tally-cell"><span class="tally-val">${esc(inrShort(tally.collected_rs))}</span><span class="tally-lbl">Collected</span></div>
+            <div class="tally-cell"><span class="tally-val">${tally.next_order_units}</span><span class="tally-lbl">Order units</span></div>
+          </div>
         </div>
-        <p class="tally-note" style="margin:0;">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
+        <p class="tally-note" style="margin:6px 0 0;">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
         <div class="tally-live-row">
           <span id="beat-stream-status" class="tally-stream-note ${state.sseConnected ? "ok" : "warn"}" role="status" aria-live="polite">${esc(state.sseLabel)}</span>
           <span style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -450,15 +589,35 @@
         </div>
       </div>`;
 
+    const filterChips = [
+      ["all", "All"],
+      ["slipping", "Slipping"],
+      ["revisit", "Revisit"],
+      ["duplicates", "Duplicates"],
+    ]
+      .map(
+        ([k, lbl]) =>
+          `<button type="button" class="chip ${state.beatFilter === k ? "active" : ""}" data-beat-filter="${k}">${lbl}</button>`
+      )
+      .join("");
+
     elList.innerHTML = `
       ${cacheBanner}
       ${tallyHtml}
       <div class="card" style="padding:10px;">
         <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
+        <div class="chips mt-8" role="group" aria-label="Filter beat outlets">${filterChips}</div>
       </div>
-      ${cards || `<div class="card"><p class="muted">No outlets matched your search.</p></div>`}
+      ${cards || `<div class="card"><p class="muted">No outlets matched your filter/search.</p></div>`}
       ${toggleBtn}
     `;
+
+    elList.querySelectorAll("[data-beat-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const f = btn.getAttribute("data-beat-filter");
+        loadBeat(state.bdmCode, state.includeAll, state.searchQuery, isWide() && state.selectedOutletCode != null, f);
+      });
+    });
 
     elList.querySelectorAll("[data-outlet]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -477,9 +636,9 @@
     });
 
     const btnAll = document.getElementById("btn-show-all");
-    if (btnAll) btnAll.addEventListener("click", () => loadBeat(state.bdmCode, true, "", isWide() && state.selectedOutletCode != null));
+    if (btnAll) btnAll.addEventListener("click", () => loadBeat(state.bdmCode, true, "", isWide() && state.selectedOutletCode != null, "all"));
     const btnTop = document.getElementById("btn-show-top");
-    if (btnTop) btnTop.addEventListener("click", () => loadBeat(state.bdmCode, false, "", isWide() && state.selectedOutletCode != null));
+    if (btnTop) btnTop.addEventListener("click", () => loadBeat(state.bdmCode, false, "", isWide() && state.selectedOutletCode != null, "all"));
   }
 
   function highlightSelectedCard() {
@@ -520,7 +679,7 @@
     highlightSelectedCard();
     setView("brief");
     const seq = ++state.briefSeq;
-    elDetail.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
+    elDetail.innerHTML = skeletonHtml(3);
     setPrimaryCta("");
     try {
       const res = await fetch(`/api/outlets/${encodeURIComponent(outletCode)}/brief`);
@@ -620,9 +779,26 @@
           ${o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS pin</span>` : ""}
         </div>
         <p class="reason">${esc(o.counter_reason)}</p>
+        ${
+          data.score_breakdown
+            ? `<details class="rank-details">
+                 <summary>Why this rank? (computed breakdown)</summary>
+                 <div class="rank-breakdown-body">
+                   <div class="factor-grid">
+                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.value_at_stake).toFixed(3)}</span><span class="factor-lbl">Value</span></div>
+                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.lapse_risk).toFixed(3)}</span><span class="factor-lbl">Lapse</span></div>
+                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.neglect_factor).toFixed(3)}</span><span class="factor-lbl">Neglect</span></div>
+                   </div>
+                   <p class="muted" style="margin:0;">Formula: <code>100 × ${Number(data.score_breakdown.value_at_stake).toFixed(3)} × ${Number(data.score_breakdown.lapse_risk).toFixed(3)} × ${Number(data.score_breakdown.neglect_factor).toFixed(3)}</code> = <strong>${Number(data.score_breakdown.priority_score).toFixed(1)}</strong></p>
+                 </div>
+               </details>`
+            : ""
+        }
         <p class="muted mt-8">Owner (display only): <strong>${esc(o.owner_name)}</strong></p>
         ${phoneHtml}
       </div>
+
+      ${renderNeighbourMap(data.neighbour_map)}
 
       <div class="card">
         <p class="section-label">Billing performance (${esc(data.as_of_date.slice(0, 7))} vs prev)</p>
@@ -1151,6 +1327,8 @@
       const data = await res.json();
       delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
       stopTimer();
+      showToast(`Visit saved: ${o.outlet_code}`);
+      vibrateShort();
       renderSaved(data.visit, false, o);
       if (isWide() && state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     } catch {
@@ -1162,6 +1340,8 @@
       }
       delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
       stopTimer();
+      showToast(`Saved offline: ${o.outlet_code}`);
+      vibrateShort();
       const durSec = Math.max(0, Math.round((new Date(savedAt) - new Date(draft.started_at)) / 1000));
       const preview = computeLocalCheckinPreview(brief, draft);
       const offlineStatus =

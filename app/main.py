@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.checkin import evaluate_checkin, is_outlet_inherently_ambiguous
+from app.checkin import evaluate_checkin, haversine_m, is_outlet_inherently_ambiguous
 from app.checklists import MAX_CHECKLIST_ITEMS, get_checklist_for_type
 from app.config import (
     CLEAN_DIR,
@@ -30,6 +30,9 @@ from app.config import (
 )
 from app.db import ensure_migrations, get_conn, seed_db
 from app.events import EventBroadcaster, format_sse
+
+
+SLIPPING_BUCKETS = {"sharp_drop", "mild_drop", "missed_last_month", "volatile_or_sliding"}
 
 
 def _credit_label(credit_days: int | None, credit_flag: str) -> str:
@@ -300,6 +303,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         include_all: bool = Query(default=False),
         q: str = Query(default=""),
         date: str = Query(default=""),
+        filter_by: str = Query(default="all", alias="filter"),
     ) -> dict[str, Any]:
         conn = db()
         try:
@@ -353,20 +357,36 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
             total_in_territory = len(all_rows)
 
             q_clean = q.strip().lower()
+            f_clean = (filter_by or "all").strip().lower()
+            if f_clean not in ("all", "slipping", "revisit", "duplicates"):
+                f_clean = "all"
+
             filtered = all_rows
             if q_clean:
                 filtered = [
-                    r for r in all_rows
+                    r for r in filtered
                     if q_clean in r["outlet_name"].lower()
                     or q_clean in r["outlet_code"].lower()
                     or q_clean in (r["paired_outlet_code"] or "").lower()
                     or q_clean in r["type"].lower()
                 ]
-                selected = filtered
-            elif include_all:
+            if f_clean == "slipping":
+                filtered = [r for r in filtered if (r["score_bucket"] or "") in SLIPPING_BUCKETS]
+            elif f_clean == "revisit":
+                filtered = [
+                    r for r in filtered
+                    if status_map.get(r["outlet_code"], {}).get("badge") == "Revisit"
+                ]
+            elif f_clean == "duplicates":
+                filtered = [r for r in filtered if is_outlet_inherently_ambiguous(dict(r))]
+
+            if q_clean or f_clean != "all" or include_all:
                 selected = filtered
             else:
                 selected = filtered[:limit]
+
+            done_distinct = sum(1 for v in status_map.values() if v["badge"] == "Done")
+            revisit_distinct = sum(1 for v in status_map.values() if v["badge"] == "Revisit")
 
             items = []
             for r in selected:
@@ -381,6 +401,9 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "rank_in_bdm": r["rank_in_bdm"],
                     "priority_score": r["priority_score"],
                     "score_bucket": r["score_bucket"],
+                    "value_at_stake": r["value_at_stake"],
+                    "lapse_risk": r["lapse_risk"],
+                    "neglect_factor": r["neglect_factor"],
                     "counter_reason": r["counter_reason"],
                     "total_value_6m": r["total_value_6m"],
                     "val_last_month": r["val_last_month"],
@@ -404,7 +427,13 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "default_beat_limit": DEFAULT_BEAT_LIMIT,
                 "total_in_territory": total_in_territory,
                 "showing_count": len(items),
-                "include_all": include_all or bool(q_clean),
+                "include_all": include_all or bool(q_clean) or f_clean != "all",
+                "filter": f_clean,
+                "beat_progress": {
+                    "done_distinct": done_distinct,
+                    "revisit_distinct": revisit_distinct,
+                    "target": min(DEFAULT_BEAT_LIMIT, total_in_territory),
+                },
                 "day_tally": {
                     "date": today,
                     "done": tally_done,
@@ -440,20 +469,88 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
 
             nearby_options = []
             partner_summary = None
+            has_self_coords = o["latitude"] is not None and o["longitude"] is not None
+            map_neighbours: list[dict[str, Any]] = []
             for pc in sorted(partner_codes):
                 pr = conn.execute("SELECT * FROM outlets WHERE outlet_code=?", (pc,)).fetchone()
                 if pr:
                     pdict = dict(pr)
+                    rel = "paired_duplicate" if pc == o["paired_outlet_code"] else "nearby_50m"
+                    has_p_coords = pdict["latitude"] is not None and pdict["longitude"] is not None
+                    dist_m: float | None = None
+                    dx_m: float | None = None
+                    dy_m: float | None = None
+                    if has_self_coords and has_p_coords:
+                        dist_m = round(
+                            haversine_m(float(o["latitude"]), float(o["longitude"]), float(pdict["latitude"]), float(pdict["longitude"])),
+                            1,
+                        )
+                        lat_rad = math.radians(float(o["latitude"]))
+                        dx_m = round((float(pdict["longitude"]) - float(o["longitude"])) * 111320.0 * math.cos(lat_rad), 1)
+                        dy_m = round((float(pdict["latitude"]) - float(o["latitude"])) * 110540.0, 1)
                     opt = {
                         "outlet_code": pdict["outlet_code"],
                         "outlet_name": pdict["outlet_name"],
                         "town": pdict["town"],
                         "total_value_6m": pdict["total_value_6m_single_code"],
-                        "relation": "paired_duplicate" if pc == o["paired_outlet_code"] else "nearby_50m",
+                        "relation": rel,
+                        "distance_m": dist_m,
+                        "has_coords": has_p_coords,
                     }
                     nearby_options.append(opt)
+                    map_neighbours.append({
+                        "outlet_code": pdict["outlet_code"],
+                        "outlet_name": pdict["outlet_name"],
+                        "relation": rel,
+                        "coords_flag": pdict["coords_flag"],
+                        "has_coords": has_p_coords,
+                        "latitude": pdict["latitude"],
+                        "longitude": pdict["longitude"],
+                        "distance_m": dist_m,
+                        "dx_m": dx_m,
+                        "dy_m": dy_m,
+                    })
                     if pc == o["paired_outlet_code"]:
                         partner_summary = opt
+
+            # Also check any coordinate neighbours within NEIGHBOUR_RADIUS_M not already listed
+            if has_self_coords:
+                cand_rows = conn.execute(
+                    "SELECT outlet_code, outlet_name, coords_flag, latitude, longitude FROM outlets WHERE outlet_code != ? AND latitude IS NOT NULL AND longitude IS NOT NULL",
+                    (outlet_code,),
+                ).fetchall()
+                existing_codes = {n["outlet_code"] for n in map_neighbours}
+                lat_rad = math.radians(float(o["latitude"]))
+                for cr in cand_rows:
+                    if cr["outlet_code"] in existing_codes:
+                        continue
+                    d_m = haversine_m(float(o["latitude"]), float(o["longitude"]), float(cr["latitude"]), float(cr["longitude"]))
+                    if d_m <= NEIGHBOUR_RADIUS_M:
+                        map_neighbours.append({
+                            "outlet_code": cr["outlet_code"],
+                            "outlet_name": cr["outlet_name"],
+                            "relation": "nearby_50m",
+                            "coords_flag": cr["coords_flag"],
+                            "has_coords": True,
+                            "latitude": cr["latitude"],
+                            "longitude": cr["longitude"],
+                            "distance_m": round(d_m, 1),
+                            "dx_m": round((float(cr["longitude"]) - float(o["longitude"])) * 111320.0 * math.cos(lat_rad), 1),
+                            "dy_m": round((float(cr["latitude"]) - float(o["latitude"])) * 110540.0, 1),
+                        })
+
+            neighbour_map = {
+                "radius_m": NEIGHBOUR_RADIUS_M,
+                "has_coords": has_self_coords,
+                "coords_flag": o["coords_flag"],
+                "self": {
+                    "outlet_code": o["outlet_code"],
+                    "outlet_name": o["outlet_name"],
+                    "latitude": o["latitude"],
+                    "longitude": o["longitude"],
+                },
+                "neighbours": map_neighbours,
+            }
 
             # Monthly 6-mo billing (combine paired code ONLY when both are folded duplicate)
             bill_codes = [outlet_code]
@@ -560,6 +657,9 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "rank_in_bdm": o["rank_in_bdm"],
                     "priority_score": o["priority_score"],
                     "score_bucket": o["score_bucket"],
+                    "value_at_stake": o["value_at_stake"],
+                    "lapse_risk": o["lapse_risk"],
+                    "neglect_factor": o["neglect_factor"],
                     "counter_reason": o["counter_reason"],
                     "total_value_6m": o["total_value_6m"],
                     "total_value_6m_single_code": o["total_value_6m_single_code"],
@@ -574,6 +674,14 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "is_ambiguous_listing": ambiguous,
                 },
                 "billing_6m": billing_6m,
+                "score_breakdown": {
+                    "value_at_stake": round(float(o["value_at_stake"] or 0.0), 3),
+                    "lapse_risk": round(float(o["lapse_risk"] or 0.0), 3),
+                    "neglect_factor": round(float(o["neglect_factor"] or 0.0), 3),
+                    "priority_score": round(float(o["priority_score"] or 0.0), 1),
+                    "formula": "100 × value_at_stake × lapse_risk × neglect_factor",
+                },
+                "neighbour_map": neighbour_map,
                 "partner_summary": partner_summary,
                 "confirm_choices": confirm_choices,
                 "last_promise": last_promise,
