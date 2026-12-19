@@ -253,15 +253,6 @@
     state.brief = null;
     setView("bdms");
     setHeader("Counter Conversation", "Pick your name to open today's beat", false);
-    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
-      b.addEventListener("click", () => {
-        draft.last_promise_status = b.getAttribute("data-promise-status");
-        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
-        saveDraft();
-        renderVisit(brief, draft);
-      });
-    });
-
     setPrimaryCta("");
     elDetail.innerHTML = "";
     elList.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
@@ -328,16 +319,7 @@
     if (!keepDetail) {
       stopTimer();
       setView("beat");
-      elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
-      b.addEventListener("click", () => {
-        draft.last_promise_status = b.getAttribute("data-promise-status");
-        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
-        saveDraft();
-        renderVisit(brief, draft);
-      });
-    });
-
-    setPrimaryCta("");
+      setPrimaryCta("");
       renderEmptyDetail();
     }
     state.bdmCode = bdmCode;
@@ -528,15 +510,6 @@
     setView("brief");
     const seq = ++state.briefSeq;
     elDetail.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
-    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
-      b.addEventListener("click", () => {
-        draft.last_promise_status = b.getAttribute("data-promise-status");
-        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
-        saveDraft();
-        renderVisit(brief, draft);
-      });
-    });
-
     setPrimaryCta("");
     try {
       const res = await fetch(`/api/outlets/${encodeURIComponent(outletCode)}/brief`);
@@ -699,14 +672,6 @@
     });
 
     const btnLabel = existingDraft ? "Resume Check-In (Draft Saved)" : "Start Check-In";
-    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
-      b.addEventListener("click", () => {
-        draft.last_promise_status = b.getAttribute("data-promise-status");
-        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
-        saveDraft();
-        renderVisit(brief, draft);
-      });
-    });
 
     setPrimaryCta(
       `<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`,
@@ -1253,20 +1218,9 @@
           </div>
         </div>
       </div>
-      <div class="row-gap">
-        <button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button>
-      </div>
+      ${nextStop ? `<div class="row-gap"><button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button></div>` : ""}
       <div class="detail-inline-cta"></div>
     `;
-
-    elDetail.querySelectorAll("[data-promise-status]").forEach((b) => {
-      b.addEventListener("click", () => {
-        draft.last_promise_status = b.getAttribute("data-promise-status");
-        draft.last_promise_text = brief.last_promise ? brief.last_promise.text : "";
-        saveDraft();
-        renderVisit(brief, draft);
-      });
-    });
 
     setPrimaryCta(nextBtn, (root) => {
       const nb = root.querySelector("#btn-next-stop");
@@ -1274,7 +1228,8 @@
       const bb = root.querySelector("#btn-back-beat");
       if (bb) bb.addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, "", false));
     });
-    elDetail.querySelector("#btn-back-beat-2").addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, "", false));
+    const bb2 = elDetail.querySelector("#btn-back-beat-2");
+    if (bb2) bb2.addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, "", false));
   }
 
   function findNextOutlet(currentCode) {

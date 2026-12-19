@@ -223,6 +223,10 @@ def test_ux_polish_a11y_and_states() -> None:
     # Tap targets >= 48px defined in CSS
     assert "min-height: 48px;" in css
     assert "min-width: 48px;" in css
+    # Saved screen must not render a duplicate Back button when nextStop is null
+    assert 'nextStop ? `<div class="row-gap"><button id="btn-back-beat-2"' in js
+    # Only renderVisit should wire [data-promise-status] (no dangling copies in renderBrief/renderSaved)
+    assert js.count('querySelectorAll("[data-promise-status]")') == 1
 
 
 
