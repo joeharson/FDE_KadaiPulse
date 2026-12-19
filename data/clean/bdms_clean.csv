@@ -1,0 +1,13 @@
+bdm_code,bdm_name,territory,phone_raw,phone_clean,phone_flag,joined_raw,joined_clean,joined_fmt,joined_ambiguous
+BDM001,Sundar R,Chennai,6302394524,6302394524,clean,2024-03-08,2024-03-08,iso,0
+BDM002,Prakash M,Madurai,9312227368,9312227368,clean,2023-02-22,2023-02-22,iso,0
+BDM003,Vetri S,Karur,62215-26210,6221526210,stripped_punctuation,2021-03-13,2021-03-13,iso,0
+BDM004,Ashok Kumar,Tirupur,0,,placeholder_zero,2023-09-19,2023-09-19,iso,0
+BDM005,Dhanush P,Vellore,,,missing,2023-03-31,2023-03-31,iso,0
+BDM006,Jegan R,Thanjavur,6432997261,6432997261,clean,2023-09-06,2023-09-06,iso,0
+BDM007,Mohan Raj,Dindigul,8572067946,8572067946,clean,2025-04-21,2025-04-21,iso,0
+BDM008,Sathya N,Coimbatore,8753745738,8753745738,clean,2024-04-16,2024-04-16,iso,0
+BDM009,Gowtham S,Trichy,917204082411,7204082411,stripped_country_code,2022-01-04,2022-01-04,iso,0
+BDM010,Praveen K,Tirunelveli,916783223947,6783223947,stripped_country_code,2021-01-23,2021-01-23,iso,0
+BDM011,Ilango M,Erode,+91 62606 11554,6260611554,stripped_country_code,2025-03-25,2025-03-25,iso,0
+BDM012,Yuvaraj S,Salem,+91 60508 47944,6050847944,stripped_country_code,2023-10-29,2023-10-29,iso,0

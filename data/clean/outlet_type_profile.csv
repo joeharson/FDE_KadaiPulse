@@ -1,0 +1,5 @@
+type,outlets_total,outlets_ever_billed,ever_billed_rate_pct,active_latest_month,active_rate_of_all_pct,lapse_rate_of_ever_billed_pct,units_per_bill_mean,units_per_bill_median,avg_unit_price_weighted,entry_unit_share_pct,mid_unit_share_pct,premium_unit_share_pct,avg_6m_val_per_billed_cr_l,value_share_pct,visit_share_nb_pct,avg_visits_nb_per_outlet,closed_unavail_rate_pct,credit_0_or_cod,credit_15,credit_30,credit_45,credit_blank
+General Trade,444,273,61.5,166,37.4,39.2,11.1,5.0,85762.0,41.5,38.6,19.9,Rs 41.7L,56.9,54.4,6.9,15.3,118,43,161,57,65
+Mobile Specialist,222,133,59.9,71,32.0,46.6,10.0,4.0,87210.0,39.0,40.1,20.9,Rs 37.0L,24.6,25.7,6.5,15.7,50,28,91,31,22
+Premium Reseller,111,67,60.4,32,28.8,52.2,11.5,6.0,91560.0,34.7,36.9,28.4,Rs 41.0L,13.7,14.2,7.2,13.7,24,12,44,17,14
+Multi-Yard,43,19,44.2,10,23.3,47.4,13,9,91101.0,26.2,47.4,26.4,Rs 50.5L,4.8,5.7,7.5,15.2,10,5,17,4,7

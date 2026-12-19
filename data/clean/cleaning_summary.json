@@ -1,0 +1,210 @@
+{
+  "row_counts": {
+    "bdms_raw": 12,
+    "bdms_clean": 12,
+    "outlets_raw": 820,
+    "outlets_clean": 820,
+    "billing_raw": 2142,
+    "billing_clean": 2142,
+    "visits_raw": 5904,
+    "visits_clean": 5904
+  },
+  "bdms": {
+    "phone_flags": {
+      "clean": 5,
+      "stripped_punctuation": 1,
+      "placeholder_zero": 1,
+      "missing": 1,
+      "stripped_country_code": 4
+    }
+  },
+  "outlets": {
+    "town_raw_unique": 40,
+    "town_clean_unique": 12,
+    "town_changed_rows": 554,
+    "town_counts_clean": {
+      "Coimbatore": 85,
+      "Karur": 81,
+      "Vellore": 80,
+      "Trichy": 73,
+      "Erode": 70,
+      "Salem": 67,
+      "Madurai": 67,
+      "Tirunelveli": 66,
+      "Dindigul": 64,
+      "Chennai": 61,
+      "Tirupur": 55,
+      "Thanjavur": 51
+    },
+    "type_counts": {
+      "General Trade": 444,
+      "Mobile Specialist": 222,
+      "Premium Reseller": 111,
+      "Multi-Yard": 43
+    },
+    "status_flags": {
+      "clean": 497,
+      "normalized_case": 246,
+      "missing": 77
+    },
+    "status_counts_clean": {
+      "Active": 421,
+      "Dormant": 170,
+      "Hold": 79,
+      "(blank)": 77,
+      "Inactive": 73
+    },
+    "credit_days_flags": {
+      "clean": 504,
+      "cod_mapped_to_0": 103,
+      "stripped_text": 105,
+      "missing": 108
+    },
+    "credit_days_counts_clean": {
+      "30": 313,
+      "0": 202,
+      "45": 109,
+      "(blank)": 108,
+      "15": 88
+    },
+    "onboarded_fmt": {
+      "dmy_slash": 423,
+      "iso": 215,
+      "d_mon_yy": 182
+    },
+    "onboarded_slash_evidence": {
+      "first_gt_12_dmy": 273,
+      "second_gt_12_mdy": 0,
+      "both_le_12_total": 150,
+      "both_le_12_distinct_ambiguous": 139,
+      "both_gt_12_invalid": 0
+    },
+    "onboarded_ambiguous_rows": 139,
+    "onboarded_min": "2019-06-03",
+    "onboarded_max": "2025-06-09",
+    "phone_flags": {
+      "clean": 547,
+      "stripped_country_code": 117,
+      "placeholder_zero": 32,
+      "missing": 57,
+      "stripped_punctuation": 67
+    },
+    "outlet_name_missing": 9,
+    "coords_flags": {
+      "valid": 712,
+      "missing": 108
+    },
+    "shared_wall_50m_pairs": 21,
+    "shared_wall_50m_outlets": 42,
+    "exact_0m_same_owner_pairs": 20,
+    "distinct_nearby_50m_pairs": 1,
+    "mapping_conflicts_terr_vs_modal": 20,
+    "mapping_conflicts_terr_vs_modal_excl_burst": 0,
+    "unvisited_outlets": 1,
+    "multi_bdm_outlets": 46
+  },
+  "billing": {
+    "rows": 2142,
+    "distinct_outlets_any_row": 492,
+    "distinct_outlets_pos": 492,
+    "zero_billing_rows": 41,
+    "non_positive_rows": 0,
+    "orphan_rows": 0,
+    "price_outlier_rows": 0,
+    "monthly_summary": {
+      "2026-02": {
+        "rows": 466,
+        "pos_outlets": 457,
+        "units": 4171,
+        "value": 352684000
+      },
+      "2026-03": {
+        "rows": 421,
+        "pos_outlets": 413,
+        "units": 3794,
+        "value": 334998000
+      },
+      "2026-04": {
+        "rows": 362,
+        "pos_outlets": 356,
+        "units": 4155,
+        "value": 358577000
+      },
+      "2026-05": {
+        "rows": 322,
+        "pos_outlets": 314,
+        "units": 3605,
+        "value": 309856000
+      },
+      "2026-06": {
+        "rows": 286,
+        "pos_outlets": 282,
+        "units": 3540,
+        "value": 311511000
+      },
+      "2026-07": {
+        "rows": 285,
+        "pos_outlets": 279,
+        "units": 3696,
+        "value": 332743000
+      }
+    }
+  },
+  "visits": {
+    "rows": 5904,
+    "visit_date_fmt": {
+      "dmy_slash": 4155,
+      "iso": 1749
+    },
+    "visit_date_slash_evidence": {
+      "first_gt_12_dmy": 2464,
+      "second_gt_12_mdy": 0,
+      "both_le_12_total": 1691,
+      "both_le_12_distinct_ambiguous": 1508,
+      "both_gt_12_invalid": 0
+    },
+    "visit_date_ambiguous_rows": 1508,
+    "visit_months": {
+      "2026-05": 1987,
+      "2026-06": 1960,
+      "2026-07": 1957
+    },
+    "visit_date_min": "2026-05-01",
+    "visit_date_max": "2026-07-31",
+    "outlet_name_missing_raw": 231,
+    "check_in_missing": 14,
+    "check_in_round_00": 440,
+    "check_in_round_30": 533,
+    "check_in_night": 31,
+    "sundays": 212,
+    "sundays_iso_only": 64,
+    "duration_missing": 811,
+    "purpose_flags": {
+      "clean": 1703,
+      "normalized": 3667,
+      "missing": 534
+    },
+    "purpose_counts_clean": {
+      "Routine Visit": 1398,
+      "Follow-up": 1152,
+      "New Onboarding": 590,
+      "Collection": 574,
+      "Order": 568,
+      "Complaint": 561,
+      "(blank)": 534,
+      "Stock Check": 527
+    },
+    "remarks_missing": 2262,
+    "closed_or_unavailable": 910,
+    "closed_with_long_duration_ge20": 392,
+    "dup_bdm_outlet_date_rows": 442,
+    "dup_bdm_outlet_date_groups": 219,
+    "dup_bdm_outlet_date_extra_rows": 223,
+    "burst_5min_rows": 395,
+    "off_territory_rows": 286,
+    "off_territory_burst_rows": 260,
+    "off_territory_single_rows": 26,
+    "orphan_outlets": 0,
+    "orphan_bdms": 0
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "feature_cols": [
+    "months_billed_f",
+    "mslb",
+    "mom",
+    "slope3_norm",
+    "cv",
+    "visits_may",
+    "dslv",
+    "closed_rate",
+    "total_val_f"
+  ],
+  "lr_full_coefs_y_drop50": {
+    "months_billed_f": 0.55,
+    "mslb": 2.233,
+    "mom": -0.114,
+    "slope3_norm": -0.076,
+    "cv": -0.445,
+    "visits_may": -0.35,
+    "dslv": -0.088,
+    "closed_rate": 0.016,
+    "total_val_f": -0.861
+  },
+  "results": {
+    "y_drop50": {
+      "label": "Stopped in Jun-Jul OR dropped >=50% vs Feb-May avg",
+      "sample_size": 492,
+      "positives": 238,
+      "base_rate_pct": 48.4,
+      "baseline": {
+        "p@5": 0.117,
+        "p@10": 0.158,
+        "auc": 0.226,
+        "lost_rev_captured_top5_pct": 27.4
+      },
+      "lapse_only_rule": {
+        "p@5": 1.0,
+        "p@10": 0.95,
+        "auc": 0.819,
+        "lost_rev_captured_top5_pct": 8.8
+      },
+      "logistic_regression": {
+        "p@5": 1.0,
+        "p@10": 0.958,
+        "auc": 0.897,
+        "lost_rev_captured_top5_pct": 8.6
+      },
+      "logistic_prob_x_value": {
+        "p@5": 0.25,
+        "p@10": 0.225,
+        "auc": 0.231,
+        "lost_rev_captured_top5_pct": 18.1
+      },
+      "decision_tree_depth3": {
+        "p@5": 0.933,
+        "p@10": 0.95,
+        "auc": 0.871,
+        "lost_rev_captured_top5_pct": 7.8
+      }
+    },
+    "y_stop": {
+      "label": "Stopped billing completely (0 units in both Jun & Jul)",
+      "sample_size": 492,
+      "positives": 200,
+      "base_rate_pct": 40.7,
+      "baseline": {
+        "p@5": 0.033,
+        "p@10": 0.067,
+        "auc": 0.184,
+        "lost_rev_captured_top5_pct": 27.4
+      },
+      "lapse_only_rule": {
+        "p@5": 1.0,
+        "p@10": 0.942,
+        "auc": 0.883,
+        "lost_rev_captured_top5_pct": 8.8
+      },
+      "logistic_regression": {
+        "p@5": 1.0,
+        "p@10": 0.958,
+        "auc": 0.97,
+        "lost_rev_captured_top5_pct": 8.2
+      },
+      "logistic_prob_x_value": {
+        "p@5": 0.517,
+        "p@10": 0.433,
+        "auc": 0.581,
+        "lost_rev_captured_top5_pct": 15.3
+      },
+      "decision_tree_depth3": {
+        "p@5": 0.95,
+        "p@10": 0.958,
+        "auc": 0.961,
+        "lost_rev_captured_top5_pct": 7.6
+      }
+    }
+  },
+  "may_active_only_y_drop50": {
+    "sample_size": 314,
+    "positives_y_drop50": 73,
+    "base_rate_pct": 23.2,
+    "total_lost_rev_rs": 68047667,
+    "random_top5_1000_draws": {
+      "p@5": 0.231,
+      "auc": 0.5,
+      "lost_rev_captured_top5_pct": 18.8
+    },
+    "value_only": {
+      "p@5": 0.1,
+      "hits_top5": 6,
+      "slots_top5": 60,
+      "p@10": 0.108,
+      "auc": 0.267,
+      "lost_rev_captured_top5_pct": 46.5
+    },
+    "last_month_drop_only": {
+      "p@5": 0.25,
+      "hits_top5": 15,
+      "slots_top5": 60,
+      "p@10": 0.2,
+      "auc": 0.518,
+      "lost_rev_captured_top5_pct": 16.8
+    },
+    "baseline": {
+      "p@5": 0.083,
+      "hits_top5": 5,
+      "slots_top5": 60,
+      "p@10": 0.117,
+      "auc": 0.308,
+      "lost_rev_captured_top5_pct": 36.7
+    },
+    "logistic_regression": {
+      "p@5": 0.417,
+      "hits_top5": 25,
+      "slots_top5": 60,
+      "p@10": 0.392,
+      "auc": 0.714,
+      "lost_rev_captured_top5_pct": 6.9
+    },
+    "logistic_prob_x_value": {
+      "p@5": 0.1,
+      "hits_top5": 6,
+      "slots_top5": 60,
+      "p@10": 0.1,
+      "auc": 0.289,
+      "lost_rev_captured_top5_pct": 33.1
+    }
+  }
+}

@@ -1,0 +1,22 @@
+outlet_a,outlet_a_name,outlet_a_value,outlet_b,outlet_b_name,outlet_b_value,town,distance_m,same_owner,same_phone,same_base_name,pair_type
+OA0234,Big C Infotech,463000,OA0815,BIG C INFOTECH,7541000,Chennai,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0689,Ram Communications,68000,OA0819,RAM COMMUNICATIONS,0,Chennai,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0355,Muthu Digital,0,OA0807,Muthu Digital - Branch,0,Coimbatore,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0523,Mobile World Mobiles,0,OA0802,Mobile World Mobiles,0,Coimbatore,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0305,iStore Telecom,3975000,OA0817,ISTORE TELECOM,0,Dindigul,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0184,Big C Agencies,0,OA0811,Big C Agencies,68000,Erode,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0280,Poorvika Cellpoint,0,OA0620,Ganesh Infotech,0,Erode,45.3,0,0,0,nearby_distinct_shop
+OA0125,Devi Communications,0,OA0804,Devi Communications,11302000,Karur,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0228,Amman Agencies,0,OA0820,Amman Agencies,339000,Karur,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0471,Amman Cellpoint,13761000,OA0810,Amman Cellpoint,215000,Karur,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0477,Mobile World Cellpoint,198000,OA0809,Mobile World Cellpoint,0,Karur,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0762,Sakthi Electronics,4013000,OA0813,Sakthi Electronics - Branch,0,Karur,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0099,Selvam Agencies,0,OA0818,Selvam Agencies,0,Madurai,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0169,Meenakshi Traders,0,OA0812,Meenakshi Traders - Branch,16447000,Madurai,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0295,Sakthi Communications,0,OA0808,Sakthi Communications - Branch,79000,Salem,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0358,Royal Enterprises,2388000,OA0803,Royal Enterprises - Branch,0,Salem,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0659,Thangam Cellpoint,0,OA0799,Thangam Cellpoint,3457000,Salem,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0007,Modern Communications,68000,OA0806,Modern Communications,582000,Tirunelveli,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0284,Anandha Digital,0,OA0798,Anandha Digital,209000,Tirunelveli,0.0,1,0,1,exact_0m_possible_duplicate_or_branch
+OA0069,Mobile World Infotech,0,OA0805,Mobile World Infotech,0,Vellore,0.0,1,1,1,exact_0m_possible_duplicate_or_branch
+OA0492,Muthu Agencies,4057000,OA0816,MUTHU AGENCIES,10146000,Vellore,0.0,1,0,1,exact_0m_possible_duplicate_or_branch

@@ -1,0 +1,113 @@
+# AI Notes — Real Corrections, Surprises & Checks
+
+> Honest running log of real mistakes, corrections, and suspicious results encountered while working on this project (Rule 5). Nothing invented.
+
+---
+
+## 2026-12-19 — Phase A & Phase 0+1
+
+### 1. Missing town alias `Mdu` -> `Madurai` in first draft profiler
+- **What happened:** My initial draft `TOWN_MAP` in `scripts/profile_raw.py` included `Madras`, `CBE`, `Tiruppur`, `Tiruchirappalli`, `Tanjore`, and `Nellai`, but missed `Mdu`.
+- **How it was caught:** The cross-file mapping check printed `Towns not matching any BDM territory: {'Mdu'}` (**16 rows**), which also inflated Madurai's off-territory visits and BDM002's multi-town days (from 11 to 57!).
+- **Fix:** Added `"mdu": "Madurai"` to `TOWN_MAP` in `scripts/deep_dive.py` and `scripts/clean_data.py`, and added an explicit assertion in `tests/test_clean_data.py` verifying `town_clean_unique == 12` and `normalize_town("Mdu") == ("Madurai", True)`.
+
+### 2. Zero-unit billing rows inflated "active billing outlets" count
+- **What happened:** In `scripts/profile_raw.py`, the monthly loop counted distinct `Outlet Code` rows in `billing-monthly.csv` (`2026-02`: 466, `2026-07`: 285), overlooking that **41 rows** have `Units = 0` and `Value = 0`.
+- **How it was caught:** Checking `non_pos_units = 41` in the same script output prompted a follow-up positive-only count.
+- **Fix:** Separated total rows from positive-billing outlets in `scripts/clean_data.py` (`is_zero_billing = 1`). Exact positive-billing outlet counts are **457 (Feb)** down to **279 (Jul)** — a **38.9%** drop.
+
+### 3. Brief claim "visit dates spanning Jan–Dec 2026" was actually a date-order trap
+- **What happened:** The brief warned that visit dates might span Jan–Dec 2026 despite stating "three months".
+- **How it was caught:** Checked `first_gt_12` vs `second_gt_12` across all 4,155 slash-formatted visit dates: `first_gt_12 = 2,464`, `second_gt_12 = 0`, `both_le_12 = 1,691`. Re-simulating US `MM/DD/YYYY` on the `<=12` rows scattered them evenly across `2026-01..2026-12` (114–183 rows/month).
+- **Fix:** Enforced evidence-backed `DD/MM/YYYY` parsing (`parse_date_dmy`), placing **all 5,904 visits in `2026-05` to `2026-07`**, while still flagging **1,508** distinct `day<=12, month<=12, day!=month` rows as `visit_date_ambiguous=1`.
+
+### 4. Brief claim "In Madurai three outlets share a wall" did not match coordinates
+- **What happened:** Expected a 3-outlet cluster in Madurai within 50 m.
+- **How it was caught:** Exact Haversine pairwise distance check (`<=50 m` and `<=1000 m`) found **0 clusters of size 3** anywhere in Tamil Nadu. Instead, Madurai has **2 pairs of size 2** at **0.0 m** (`OA0099`/`OA0818` and `OA0169`/`OA0812`), and statewide there are **21 pairs (42 outlets)** within 50 m — **20 exact `0.0 m` same-owner duplicates/branches** (`OA0798..OA0820` paired with earlier codes, 10 with billing on the tail code!) plus **1** distinct nearby shop pair (`OA0280`/`OA0620` in Erode, **45.3 m**).
+- **Fix:** Did NOT merge or drop any pairs; recorded all 21 pairs in `data/clean/shared_wall_pairs.csv` with owner/phone/value columns so check-in flags them honestly and forces owner/conversation confirmation.
+
+### 5. Imprecise denominator in first draft of `docs/PROBLEM-FRAMING.md`
+- **What happened:** Wrote `"800 of 820"` outlets matched territory vs modal visiting BDM.
+- **How it was caught:** Verified `unvisited_outlets = 1` (`OA0807` has 0 visits).
+- **Fix:** Corrected to `"799 of 819 visited outlets (1 outlet, OA0807, has 0 visits)"`.
+
+### 6. PowerShell inline Python quoting error
+- **What happened:** A one-liner in PowerShell used escaped double quotes inside an f-string (`b[\"bdm_name\"]`), throwing a `SyntaxError`.
+- **How it was caught:** Command exited with code 1.
+- **Fix:** Re-ran assigning fields to local variables before printing.
+
+### 7. July status-vs-billing table initially included 6 zero-unit rows
+- **What happened:** First draft of `docs/EDA.md` quoted `285` July rows (including 6 `Units=0` rows) in the status breakdown (`Active` 147/421 = 34.9%, `Inactive` 26/73 = 35.6%).
+- **How it was caught:** Reviewer asked to recompute from positive-unit outlets only (**279**).
+- **Fix:** Recomputed in `scripts/verify_edits.py`: `Active` 145/421 (34.4%), `Dormant` 52/170 (30.6%), `Hold` 30/79 (38.0%), `(blank)` 28/77 (36.4%), `Inactive` 24/73 (32.9%). Updated both `docs/EDA.md` and `docs/PROBLEM-FRAMING.md`.
+
+### 8. Mean visits/day denominator mismatch (`6.47` vs `6.48`)
+- **What happened:** `scripts/profile_raw.py` computed mean visits/day (`6.47`) after dropping the 14 rows with blank `Check In` (`5,890 / 911 = 6.4654`).
+- **How it was caught:** Reviewer flagged `6.47` vs `5,904 / 911 = 6.4808`.
+- **Fix:** Verified in `scripts/verify_edits.py` (all 5,904: **6.48**; non-blank check-in 5,890: **6.47**; excl. 260 bursts 5,644 / 869 days: **6.49**) and stated the exact denominator in `docs/PROBLEM-FRAMING.md`.
+
+### 9. Overstated "closed/unavailable" duration anomaly
+- **What happened:** Initially framed `392 / 787 = 49.8%` `>=20 min` as unique to `"shop closed"` / `"owner not available"` visits.
+- **How it was caught:** Reviewer requested comparing against all other visits.
+- **Fix:** Verified in `scripts/verify_edits.py`: non-closed visits are **2,142 / 4,306 = 49.7%** `>=20 min` — identical! Reframed as **duration is unreliable in general**, not only on closed visits.
+
+### 10. Bonus catch in Madurai no-coordinate check
+- **What happened:** While checking whether any of Madurai's 12 no-coordinate outlets shared an owner with the 2 shared-pin pairs (`OA0099`/`OA0818`, `OA0169`/`OA0812`), none matched (`Matches: []`).
+- **Unexpected side finding:** Two of those 12 no-coordinate outlets *do* match each other (`OA0329` `Sangeetha Digital` and `OA0801` `SANGEETHA DIGITAL`, both `Ravi Krishnan`, phone `6837618979`) — meaning duplicate detection cannot rely on GPS alone.
+
+---
+
+## 2026-12-19 — Phase 2
+
+### 11. `ValueError` on empty-string numeric fields in `make_counter_reason`
+- **What happened:** First run of `scripts/build_features_and_score.py` crashed with `ValueError: could not convert string to float: ''` because `mom`, `mslb`, and `dslv` were stored as `""` instead of `None`.
+- **How it was caught:** Script exited with code 1 immediately.
+- **Fix:** Checked `not in (None, "")` before `float()`/`int()` conversion.
+
+### 12. Raw percentile ranking pushed Rs 68k dead shops into Thanjavur's Top 5
+- **What happened:** First version of `value_at_stake` used `percentile_ranks` across all 820 outlets with a `0.55` exponent. Because **40.0%** of outlets billed Rs 0, a single-unit **Rs 68,000** February shop (`OA0070`, `OA0335`, `OA0469`) got ~0.37 percentile → `0.58` power-scaled value → ranked `#3–#5` in `BDM006` (`score 42.2`) ahead of active multi-lakh/crore accounts.
+- **How it was caught:** Inspected the actual Top 5 rows for `BDM002` and `BDM006` instead of trusting summary statistics.
+- **Fix:** Switched `value_at_stake` to `0.7 * min(1.0, total_value_6m / territory_p90) + 0.3 * global_positive_only_percentile`, and removed the `0.55` exponent. Re-inspected: Top 5 are now slipping crore/lakh accounts (`OA0215` Rs 1.10 Cr down 74%, `OA0708` Rs 2.18 Cr with 1 visit in 90 days).
+
+### 13. Counter-reason threshold mismatch for `mild_drop` bucket
+- **What happened:** `BDM006 #1` (`OA0080`) had `score_bucket = mild_drop` (dropped 15%–25%), yet `make_counter_reason` only triggered the drop message at `<= -0.25`, so it displayed `"Steady partner..."`!
+- **How it was caught:** Spot-checked the printed `BDM006` Top 5 output.
+- **Fix:** Aligned `make_counter_reason` to `<= -0.15` and added `test_mild_drop_reason_matches_bucket` in `tests/test_scoring.py`.
+
+### 14. ML backtest looked great on `P@5` (`1.000`) while losing 70%+ of revenue impact
+- **What happened:** Regularised Logistic Regression hit `P@5 = 1.000` / `AUC = 0.897` on `y_drop50` (`n=492`), which naively looks like a runaway win over baseline (`P@5 = 0.117`).
+- **How it was caught:** Checked logistic coefficients (`mslb = +2.233`, `total_val_f = -0.861`), added a 1-feature `months_since_last_bill` benchmark, measured **% of actual lost Rs revenue captured in Top 5 per BDM**, and re-ran on **May-active only (`n=314`)** plus an apples-to-apples **`p_lr × value`** variant.
+- **Fix:** Rejected ML in `docs/DECISIONS.md`; on May-active only (headline), baseline captures **36.7%** vs **33.1%** (`p_lr × value`) and **6.9%** (`p_lr` only) of lost revenue in Top 5.
+
+### 15. Owner name is NOT unique — almost caught myself designing owner-name check-in confirmation
+- **What happened:** The original brief suggested *"confirm owner name"* for shared-wall check-in confirmation, and I echoed that in Phase A `PROBLEM-FRAMING.md` and `CLEANING-REPORT.md`.
+- **How it was caught:** Reviewer requested checking owner-name uniqueness (`scripts/verify_phase2_fixes.py`). Only **199 unique owner names** exist across **820 outlets** (**185** repeat, **89** repeat in the same town; `Ravi Krishnan` is on **6 outlets in 4 towns**!).
+- **Fix:** Changed Phase 3 check-in confirmation rule to **Outlet Name or Outlet Code** (NOT owner name) and recorded `D6` in `docs/DECISIONS.md`.
+
+### 16. Imprecise wording "value lost" vs "value at stake" in `INSIGHTS.md`
+- **What happened:** First draft of `INSIGHTS.md` could read as if Rs 72.67 Cr was lost revenue.
+- **How it was caught:** Reviewer flagged that Rs 72.67 Cr is total 6-month revenue of the 119 slipping/missed shops (**value at stake**), not lost revenue.
+- **Fix:** Clarified explicitly in `docs/INSIGHTS.md`.
+
+### 17. All 23 tail outlets `OA0798..OA0820` are duplicates/branches (including 3 with no GPS)
+- **What happened:** Earlier proximity rule (`<=50 m`) only caught the **20** tail outlets with coordinates (`0.0 m`).
+- **How it was caught:** Ran name+phone matching (`OA0798..OA0820` vs earlier codes) in `scripts/verify_phase2_fixes.py`, which caught `OA0329`/`OA0801` (no GPS, same name & phone). Checking all 23 tail codes showed the other 2 no-GPS tail outlets (`OA0800`/`OA0407` Salem, `OA0814`/`OA0717` Tirunelveli) share name + owner (different phones).
+- **Fix:** Added Rule B (normalised name + clean phone) to `scripts/build_features_and_score.py` so **21 pairs** fold into **799** beat entries (billing-history code primary, zero rows merged), and noted the other 2 as unconfirmed suspects in `docs/DECISIONS.md`.
+
+---
+
+## 2026-12-19 — Phase 3 Review & Benchmarks
+
+### 18. Simple `value-only` benchmark beat our baseline on lost-revenue captured
+- **What happened:** Before adding `value_only`, `random_top5`, and `last_month_drop_only` benchmarks, our write-up implied the baseline rule was uniquely strong at capturing lost revenue (`36.7%` vs ML `p_lr × value` `33.1%`).
+- **How it was caught:** Reviewer requested `value_only`, `random_top5`, and `last_month_drop_only` on the May-active headline slice (`n=314`). Result: **`value_only` captured `46.5%` (vs baseline `36.7%`)** and `baseline` `P@5 = 0.083` (`5/60`) is below the `0.232` random base rate (`AUC = 0.308`).
+- **Fix:** Rewrote `D1` in `docs/DECISIONS.md` plainly: baseline is a **value-at-stake prioritiser, not a churn predictor**, and explained honestly why it still ships (explainability, near-tie with `p_lr × value`, and avoiding repeating the exact same 5 biggest shops every week).
+
+### 19. Folded beat ranking originally dropped secondary code's billing from the total
+- **What happened:** In the first version of `outlet_priority_ranking.csv`, folding the 21 duplicate pairs left out the secondary code's billing on **4 pairs where both codes had billing** (`OA0806`/`OA0007`, `OA0815`/`OA0234`, `OA0471`/`OA0810`, `OA0816`/`OA0492`), totaling **Rs 48.03L** short of Rs 200.04 Cr!
+- **How it was caught:** Reviewer asked to confirm combined billing and test that total beat value equals `Rs 2,000,369,000`.
+- **Fix:** Summed both codes into the primary's beat-ranking columns (keeping raw single-code values untouched in `outlets_clean.csv` and `outlet_features.csv` + `total_value_6m_single_code` column). Verified `total_beat_value_6m == 2000369000` and locked it with a `pytest` assertion.
+
+
+
+

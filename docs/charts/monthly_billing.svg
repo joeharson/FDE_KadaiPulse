@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; background:#ffffff;">
+<rect width="720" height="300" fill="#ffffff"/>
+<text x="24" y="30" font-size="16" font-weight="700" fill="#111827">Active Billing Outlets Dropped 38.9% While Revenue Stayed Flat</text>
+<text x="24" y="50" font-size="12" fill="#4b5563">Monthly positive-billing outlets (bars) vs total revenue in Rs Cr (line), 2026-02 to 2026-07</text>
+<line x1="58" y1="252.0" x2="662" y2="252.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="256.0" text-anchor="end" font-size="11" fill="#6b7280">0</text>
+<line x1="58" y1="216.8" x2="662" y2="216.8" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="220.8" text-anchor="end" font-size="11" fill="#6b7280">100</text>
+<line x1="58" y1="181.6" x2="662" y2="181.6" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="185.6" text-anchor="end" font-size="11" fill="#6b7280">200</text>
+<line x1="58" y1="146.4" x2="662" y2="146.4" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="150.4" text-anchor="end" font-size="11" fill="#6b7280">300</text>
+<line x1="58" y1="111.2" x2="662" y2="111.2" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="115.2" text-anchor="end" font-size="11" fill="#6b7280">400</text>
+<line x1="58" y1="76.0" x2="662" y2="76.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="50" y="80.0" text-anchor="end" font-size="11" fill="#6b7280">500</text>
+<text x="670" y="256.0" text-anchor="start" font-size="11" fill="#b45309">0 Cr</text>
+<text x="670" y="212.0" text-anchor="start" font-size="11" fill="#b45309">10 Cr</text>
+<text x="670" y="168.0" text-anchor="start" font-size="11" fill="#b45309">20 Cr</text>
+<text x="670" y="124.0" text-anchor="start" font-size="11" fill="#b45309">30 Cr</text>
+<text x="670" y="80.0" text-anchor="start" font-size="11" fill="#b45309">40 Cr</text>
+<rect x="80.1" y="91.1" width="56.4" height="160.9" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="108.3" y="85.1" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">457</text>
+<text x="108.3" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-02</text>
+<rect x="180.8" y="106.6" width="56.4" height="145.4" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="209.0" y="100.6" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">413</text>
+<text x="209.0" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-03</text>
+<rect x="281.5" y="126.7" width="56.4" height="125.3" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="309.7" y="120.7" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">356</text>
+<text x="309.7" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-04</text>
+<rect x="382.1" y="141.5" width="56.4" height="110.5" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="410.3" y="135.5" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">314</text>
+<text x="410.3" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-05</text>
+<rect x="482.8" y="152.7" width="56.4" height="99.3" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="511.0" y="146.7" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">282</text>
+<text x="511.0" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-06</text>
+<rect x="583.5" y="153.8" width="56.4" height="98.2" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="611.7" y="147.8" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">279</text>
+<text x="611.7" y="270" text-anchor="middle" font-size="11" fill="#374151">2026-07</text>
+<polyline fill="none" stroke="#d97706" stroke-width="3" points="108.3,96.8 209.0,104.6 309.7,94.2 410.3,115.7 511.0,114.9 611.7,105.6"/>
+<circle cx="108.3" cy="96.8" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="108.3" y="86.8" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">35.3</text>
+<circle cx="209.0" cy="104.6" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="209.0" y="94.6" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">33.5</text>
+<circle cx="309.7" cy="94.2" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="309.7" y="84.2" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">35.9</text>
+<circle cx="410.3" cy="115.7" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="410.3" y="105.7" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">31.0</text>
+<circle cx="511.0" cy="114.9" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="511.0" y="104.9" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">31.2</text>
+<circle cx="611.7" cy="105.6" r="4.5" fill="#d97706" stroke="#fff" stroke-width="1.5"/>
+<text x="611.7" y="95.6" text-anchor="middle" font-size="10" font-weight="600" fill="#92400e">33.3</text>
+<rect x="58" y="282" width="12" height="10" rx="2" fill="#2563eb" opacity="0.88"/>
+<text x="76" y="291" font-size="11" fill="#374151">Active billing outlets (Units &gt; 0)</text>
+<line x1="278" y1="287" x2="298" y2="287" stroke="#d97706" stroke-width="3"/>
+<text x="304" y="291" font-size="11" fill="#374151">Total revenue (Rs Cr)</text>
+</svg>

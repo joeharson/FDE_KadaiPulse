@@ -1,0 +1,61 @@
+{
+  "as_of_date": "2026-07-31",
+  "billing_window": [
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07"
+  ],
+  "visits_up_to_as_of": 5904,
+  "burst_rows_excluded_from_features": 260,
+  "total_outlets_in_features": 820,
+  "total_entries_in_ranking": 799,
+  "total_beat_value_6m": 2000369000,
+  "both_billed_folded_pairs": [
+    {
+      "primary": "OA0806",
+      "secondary": "OA0007",
+      "town": "Tirunelveli",
+      "primary_value_6m": 582000,
+      "secondary_value_6m": 68000,
+      "combined_value_6m": 650000
+    },
+    {
+      "primary": "OA0815",
+      "secondary": "OA0234",
+      "town": "Chennai",
+      "primary_value_6m": 7541000,
+      "secondary_value_6m": 463000,
+      "combined_value_6m": 8004000
+    },
+    {
+      "primary": "OA0471",
+      "secondary": "OA0810",
+      "town": "Karur",
+      "primary_value_6m": 13761000,
+      "secondary_value_6m": 215000,
+      "combined_value_6m": 13976000
+    },
+    {
+      "primary": "OA0816",
+      "secondary": "OA0492",
+      "town": "Vellore",
+      "primary_value_6m": 10146000,
+      "secondary_value_6m": 4057000,
+      "combined_value_6m": 14203000
+    }
+  ],
+  "same_pin_secondary_folded_in_ranking": 21,
+  "score_buckets": {
+    "never_billed": 328,
+    "lapsed_2m_plus": 200,
+    "steady_active": 89,
+    "volatile_or_sliding": 84,
+    "sharp_drop": 65,
+    "mild_drop": 41,
+    "missed_last_month": 13
+  },
+  "status_billing_mismatches": 274
+}
