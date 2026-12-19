@@ -189,6 +189,30 @@
 - **How it was caught:** Checking the no-service-worker requirement before running `qa_v11.py`.
 - **Fix:** Tested the offline banner on an already-loaded page by dispatching the browser `offline` event while network emulation was offline.
 
+---
+
+## 2026-12-19 — v1.2 Live Board (SSE), Analytics SVG & BDM Polish
+
+### 33. `test_v12.py` assumed `OA0006` belonged to `BDM006`
+- **What happened:** In `test_beat_filters_progress_and_rank_breakdown`, saving a `shop_closed` visit for `OA0006` under `BDM006` returned `[]` for `BDM006`'s `revisit` filter because `OA0006` actually belongs to `BDM009` (Trichy).
+- **How it was caught:** Running `pytest` on both Python 3.12.4 and 3.11.9 (`33 passed, 1 failed`).
+- **Fix:** Switched the test to `BDM006`'s real no-coordinate outlet `OA0080` (Thanjavur); all 34/34 tests passed on both Python versions.
+
+### 34. `.chip` `"All"` button rendered `44.8×48px` (<48px width target)
+- **What happened:** Setting `min-height: 48px` without `min-width: 48px` left the short `"All"` filter chip 3.2px narrower than the 48px tap-target floor on `/`, `/live`, and `/analytics`.
+- **How it was caught:** DOM tap-target audit inside `scripts/qa_v12.py` and `scripts/qa_v11.py`.
+- **Fix:** Added `min-width: 48px;` on `.chip` in `app/static/styles.css` (`dbafd76`); re-running both QA scripts reported `[]` (zero targets `<48px`).
+
+### 35. Mini-map SVG clipped `0.0 m (same pin)` label by 1 character
+- **What happened:** Visual inspection of `qa_v12_screenshots/1024x768_02b_minimap.png` caught `"OA0169: 0.0 m (same pin"` losing the closing `)` against the right edge of the `280×200` SVG `viewBox`.
+- **How it was caught:** Opening `1024x768_02b_minimap.png` with `read_file`.
+- **Fix:** Widened `renderNeighbourMap()` `viewBox` from `280` to `360` (`max-width: 360px` in CSS, commit `dbafd76`); re-verified unclipped in the new screenshot.
+
+### 36. `qa_v12.py` forgot `Browser.grantPermissions` on the phone tab
+- **What happened:** First run of `scripts/qa_v12.py` saved `OA0662` as `unverifiable` instead of `verified` on the Live Board screenshot because `Emulation.setGeolocationOverride` was called without granting geolocation permission for the `BASE` origin.
+- **How it was caught:** Visually inspecting `qa_v12_screenshots/1280x800_03_live_board.png` (`Verified: 0`).
+- **Fix:** Added `Browser.grantPermissions(["geolocation"])` on the `phone` tab; screenshot now shows all three states (`verified: 1`, `location_ambiguous: 1`, `unverifiable: 1`).
+
 
 
 

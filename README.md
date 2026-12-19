@@ -1,6 +1,6 @@
 # The Counter Conversation
 
-A responsive mobile-first web app (**v1.1**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, and what happened last time** — then captures a quick, honest check-in, carries forward the last promise, and runs a 5-item checklist specific to that shop type.
+A responsive mobile-first web app (**v1.2**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, and what happened last time** — then captures a quick, honest check-in, carries forward the last promise, streams live updates to a read-only Live Board, and runs a 5-item checklist specific to that shop type.
 
 ---
 
@@ -14,7 +14,10 @@ python run.py
 
 `run.py` automatically installs missing dependencies from `requirements.txt`, cleans `data/raw/` into `data/clean/` if missing, computes outlet scores if missing, seeds `data/app.db`, and starts the server.
 
-- **Open in browser:** `http://127.0.0.1:8000` — single-pane on phones (`<600 px`), **two-pane layout on tablet (`600–1023 px`) and desktop (`>=1024 px`, max width `1200 px`)** with beat list on the left and outlet brief / checklist on the right.
+- **Open in browser:**
+  - `http://127.0.0.1:8000` — **BDM Counter App** (single-pane on phones `<600 px`; two-pane on tablet `600–1023 px` and desktop `>=1024 px`, max width `1200 px`).
+  - `http://127.0.0.1:8000/live` — **Live Board** (read-only, no login; device-date visits streaming over SSE with 5s polling fallback).
+  - `http://127.0.0.1:8000/analytics` — **Analytics** (read-only, inline SVG only; visits-vs-revenue scatter, `bdm_quality` table, and app-saved promise/check-in mix).
 - **Optional flags:**
   - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — automatically rebuilds feature scores and re-seeds reference tables whenever the date changes (preserves `new_visits`); shown in the top-right header badge.
   - `--port 8000` (also via `PORT` env var)
@@ -31,16 +34,16 @@ python run.py
 
 ## Tested
 
-- **Automated tests (`pytest -q`):** **28 passed, 0 failed** on **Python 3.12.4** (`3.16s`) and **Python 3.11.9** (`3.62s`) — covers all 23 baseline tests (cleaning, scoring, `total_beat_value_6m == Rs 2,000,369,000`, 44 `location_ambiguous` outlets, GPS rules, API, idempotency, hygiene) plus 5 `v1.1` tests (responsive shell, idempotent migration on an old `v1.0` DB, promise carried forward lifecycle, device-date day tally API/UI, UX/a11y/regression guards). *(2 harmless Starlette deprecation warnings.)*
-- **v1.1 multi-viewport browser QA (`scripts/qa_v11.py`):** **4/4 viewports passed (`360×640`, `768×1024`, `1024×768`, `1280×800`)**, **20 PNG screenshots** in `qa_v11_screenshots/`, `0` horizontal overflows, `0` console errors, `0` uncaught exceptions, **`0` tap targets `<48px`** (measured in DOM on brief & visit screens at `360×640` and `1024×768`). Covers beat, brief with carried-forward promise, `OA0812` `location_ambiguous` + 2-button confirm, saved screen, and offline banner.
-- **Accessibility contrast check (WCAG 2.1 formula against exact CSS tokens in `app/static/styles.css`):** **23/23 pairs PASS (`>=4.5:1`)** — lowest ratio **`6.49:1`** (`pill-green` & `draft-indicator`: `#166534` on `#dcfce7`); main text `17.85:1`, secondary/muted `10.35:1`, primary button `6.70:1`, call button `7.13:1`.
-- **Regression QA (`scripts/qa_browser.py` & `scripts/release_audit_browser.py`):** **36/36 passed** on legacy 360px flow (after updating 1 `#app` selector to `#shell`) and **10/10 passed** on release-audit edge cases (`0` console errors, `0` exceptions).
-- **Fresh-export startup timing on `v1.1` (`data/clean/` and `data/app.db` deleted so everything rebuilt from `data/raw/`):**
-  - Export extract (`git archive HEAD`): `0.09s`
-  - Virtualenv creation (`--system-site-packages`): `10.22s`
-  - `run.py --port 8045 --skip-install` → `/api/health` `200`: **`3.07s`** (`total_beat_value_6m: 2000369000`, `ranking_entries: 799`)
-  - **Total:** **`13.38s`**
-  - *Note plainly:* This sandbox has no internet access for live PyPI install, and `v1.1` has not yet been pushed to GitHub for a remote `git clone`. Therefore this timing used **`git archive` + `--system-site-packages` + `--skip-install`**; remote fresh-clone + network `pip install` is **NOT RUN** on `v1.1`.
+- **Automated tests (`pytest -q`):** **34 passed, 0 failed** on **Python 3.12.4** (`3.90s`) and **Python 3.11.9** (`4.09s`) — covers all 28 `v1.0/v1.1` tests plus 6 `v1.2` tests (`EventBroadcaster` SSE publish/format, Live Board API & filters, Analytics API & exact correlations, beat filter chips + progress ring + `score_breakdown`, neighbour mini-map for `OA0812`/`OA0169`, `OA0280`/`OA0620`, and no-coord `OA0329`/`OA0801`, no-CDN / no-continuous-GPS guards). *(2 harmless Starlette deprecation warnings.)*
+- **v1.2 multi-viewport + two-window live SSE QA (`scripts/qa_v12.py`):** **5/5 passed (`0` failed)** — desktop `/live` received **3 live `visit_saved` events** (`verified`, `location_ambiguous`, `unverifiable`) from a `360×640` BDM window with **no manual reload**, after showing empty state `"No visits saved yet today"`. **17 PNG screenshots** in `qa_v12_screenshots/` across `360×640`, `768×1024`, `1024×768`, and `1280×800`; **`0` horizontal overflows, `0` console errors, `0` uncaught exceptions, `0` tap targets `<48px`** (measured across all 8 audited screens on `/`, `/live`, and `/analytics`).
+- **Accessibility contrast check (WCAG 2.1 formula against exact CSS tokens in `app/static/styles.css`):** **32/32 pairs PASS (`>=4.5:1`)** — lowest ratio **`6.49:1`** (`pill-green` & `draft-indicator`: `#166534` on `#dcfce7`); main text `17.85:1`, secondary/muted `10.35:1`, primary button `6.70:1`, call button `7.13:1`, `nav-pill` `17.85:1`, toast `17.85:1`.
+- **Regression QA:** `scripts/qa_v11.py` **4/4 viewports passed (`0` small tap targets)** · `scripts/qa_browser.py` **36/36 passed** (`0` console errors, `0` exceptions) · `scripts/release_audit_browser.py` **10/10 passed** (`0` console errors, `0` exceptions).
+- **Fresh-export startup timing on `v1.2` (`data/clean/` and `data/app.db` deleted so everything rebuilt from `data/raw/`):**
+  - Export extract (`git archive HEAD`): `0.12s`
+  - Virtualenv creation (`--system-site-packages`): `9.60s`
+  - `run.py --port 8049 --skip-install` → `/api/health` `200`: **`3.08s`** (`total_beat_value_6m: 2000369000`, `ranking_entries: 799`, `RANKING_REBUILT=True`, `DB_REBUILT=True`)
+  - **Total:** **`12.79s`**
+  - *Note plainly:* This sandbox has no internet access for live PyPI install, and `v1.2` has not yet been pushed to GitHub for a remote `git clone`. Therefore this timing used **`git archive` + `--system-site-packages` + `--skip-install`**; remote fresh-clone + network `pip install` is **NOT RUN** on `v1.2`.
   - **Fresh-clone timing on a clean machine (fill in after your own test):** `___ seconds`
 - **Docker:** **Not tested** (Docker is not installed in the test environment).
 
@@ -130,7 +133,9 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Limitations
 
-- **No authentication:** anyone with the URL can select any BDM.
+- **No authentication:** anyone with the URL can select any BDM or view `/live` and `/analytics`.
+- **Single-process SSE:** live updates (`/api/events`) use an in-process `asyncio.Queue` broadcaster — works for **one uvicorn worker only**; multi-worker deployments need Redis pub/sub or DB polling. Both `/live` and the BDM beat screen automatically fall back to **5-second HTTP polling** when the stream drops.
+- **No continuous location tracking:** GPS is read **once at check-in only** (`getCurrentPosition`), never continuously (`watchPosition` is absent).
 - **No service worker:** cold-opening the URL while already offline will not load the app shell.
 - **Docker untested:** Docker is not installed on the build machine.
 - **Only 6 months of billing (`2026-02..07`)** and **no order-level or receivables data.**
@@ -155,6 +160,6 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Key Docs & Repo Map
 
-- `run.py` — one-command runner · `app/` — FastAPI + SQLite + responsive HTML/CSS/JS frontend · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 28 pytest checks
-- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/` — v1.1 multi-viewport screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
+- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + responsive HTML/CSS/JS frontend (`/`, `/live`, `/analytics`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 34 pytest checks
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/` & `qa_v12_screenshots/` — multi-viewport QA screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
 - `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
