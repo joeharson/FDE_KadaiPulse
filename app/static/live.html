@@ -38,11 +38,11 @@
       <div class="inline-wrap" style="margin-bottom:12px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <span id="stream-badge" class="pill pill-slate" role="status" aria-live="polite">Connecting to live stream…</span>
-          <span id="demo-badge" class="pill demo-badge hidden" role="status">DEMO replay active (in-memory only)</span>
+          <span id="demo-badge" class="pill demo-badge hidden" role="status">DEMO sample replay (not saved)</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="btn-demo-start" class="chip">Start DEMO replay</button>
-          <button type="button" id="btn-demo-stop" class="chip hidden">Stop DEMO</button>
+          <button type="button" id="btn-demo-start" class="kp-btn-quiet">Try sample replay</button>
+          <button type="button" id="btn-demo-stop" class="kp-btn-quiet hidden">Stop replay</button>
         </div>
       </div>
 
@@ -51,8 +51,8 @@
       </div>
 
       <div class="banner banner-slate" role="note">
-        <strong>Read-only view (no login).</strong> Shows visits saved today on this device's date via the Counter Conversation app.
-        Live updates use single-process SSE (no continuous GPS tracking — location is read only at check-in) with automatic 5-second polling fallback if the stream drops.
+        <strong>Open view (no password).</strong> Shows visits saved today on this device's date via KadaiPulse.
+        Updates stream live from this server (location is checked once at check-in, never tracked continuously) and refresh every 5 seconds if the connection drops.
       </div>
 
       <section class="tally-strip" aria-label="Live visit counts">

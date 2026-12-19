@@ -56,8 +56,7 @@
 
   function fmtDur(sec) {
     const s = Math.max(0, Math.round(Number(sec || 0)));
-    if (s < 60) return `${s}s`;
-    return `${Math.floor(s / 60)}m ${s % 60}s`;
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   }
 
   function setStreamState(connected, label) {
@@ -107,9 +106,12 @@
   function renderFeed() {
     const combined = [...demoEvents, ...realVisits];
     if (!combined.length) {
-      elFeed.innerHTML = `<div class="card empty-detail" role="status">
-        <p style="margin:0;font-weight:700;color:var(--ink);">No visits saved yet today</p>
-        <p class="muted" style="margin:6px 0 0;">As BDMs tap Save Visit in the app, rows appear here immediately. Or tap <strong>Start DEMO replay</strong> above to preview sample events in memory.</p>
+      elFeed.innerHTML = `<div class="kp-sheet" role="status">
+        <div class="kp-sec" style="text-align:center;padding:28px 18px;">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--kp-muted)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:8px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+          <p style="margin:0;font-weight:600;color:var(--kp-ink);">No visits saved yet today</p>
+          <p class="muted" style="margin:6px 0 0;">Saved counter visits appear here live. Use <strong>Try sample replay</strong> above to preview sample rows without touching the database.</p>
+        </div>
       </div>`;
       return;
     }
@@ -184,13 +186,13 @@
 
   function connectStream() {
     if (!window.EventSource) {
-      setStreamState(false, "Stream unavailable — polling every 5s");
+      setStreamState(false, "Refreshing every 5s");
       return;
     }
     try {
       es = new EventSource("/api/events");
       es.addEventListener("connected", () => {
-        setStreamState(true, "Live connected (SSE)");
+        setStreamState(true, "Live updates on");
       });
       es.addEventListener("visit_saved", (ev) => {
         try {
@@ -220,7 +222,7 @@
         fetchBoard();
       });
       es.onerror = () => {
-        setStreamState(false, "Stream dropped — polling every 5s");
+        setStreamState(false, "Reconnecting — refreshing every 5s");
       };
       window.addEventListener("beforeunload", () => {
         try {
@@ -228,7 +230,7 @@
         } catch {}
       });
     } catch {
-      setStreamState(false, "Stream dropped — polling every 5s");
+      setStreamState(false, "Reconnecting — refreshing every 5s");
     }
   }
 
