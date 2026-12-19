@@ -1,0 +1,17 @@
+{
+  "name": "The Counter Conversation",
+  "short_name": "CounterConv",
+  "description": "Mobile-first field beat brief and honest check-in for Tamil Nadu iPhone BDMs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

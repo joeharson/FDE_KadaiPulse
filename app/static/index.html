@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f172a">
   <title>The Counter Conversation</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -17,7 +19,10 @@
           <p id="page-subtitle" class="topbar-sub">Tamil Nadu Field Beat</p>
         </div>
       </div>
-      <span id="asof-badge" class="asof-badge" aria-label="Data as-of date">As of —</span>
+      <div class="topbar-right">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false">Dark</button>
+        <span id="asof-badge" class="asof-badge" aria-label="Data as-of date">As of —</span>
+      </div>
     </div>
   </header>
 
@@ -28,14 +33,27 @@
     </div>
   </div>
 
-  <main id="shell" class="shell" data-view="bdms">
-    <section id="pane-list" class="pane pane-list" aria-label="Territory and beat list" aria-live="polite"></section>
-    <section id="pane-detail" class="pane pane-detail" aria-label="Outlet brief and checklist" aria-live="polite"></section>
-  </main>
+  <div class="app-frame">
+    <nav class="side-nav" aria-label="Primary navigation">
+      <a href="/" class="side-link active" aria-current="page">Beat</a>
+      <a href="/live" class="side-link">Live</a>
+      <a href="/analytics" class="side-link">Insights</a>
+    </nav>
+    <main id="shell" class="shell" data-view="bdms">
+      <section id="pane-list" class="pane pane-list" aria-label="Territory and beat list" aria-live="polite"></section>
+      <section id="pane-detail" class="pane pane-detail" aria-label="Outlet brief and checklist" aria-live="polite"></section>
+    </main>
+    <nav class="bottom-tabs" aria-label="Mobile navigation">
+      <a href="/" class="tab-link active" aria-current="page">Beat</a>
+      <a href="/live" class="tab-link">Live</a>
+      <a href="/analytics" class="tab-link">Insights</a>
+    </nav>
+  </div>
 
   <footer id="sticky-footer" class="sticky-footer hidden"></footer>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="/static/ui.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
