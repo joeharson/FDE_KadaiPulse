@@ -3,7 +3,7 @@
 **ROLE: Technical Writer (FDE handoff)**
 
 > Target length: **~5:00**. Every number, row, screen, and click matches the real app and logs.  
-> **Setup before recording:** Run `python run.py`, open Chrome at `http://127.0.0.1:8000`, toggle DevTools (`F12`) device toolbar to **`360×640`**, and open **More tools → Sensors** so you can set Madurai GPS (`9.886453, 78.094188`).
+> **Setup before recording:** Run `python run.py`, open Chrome at `http://127.0.0.1:8000`, toggle DevTools (`F12`) device toolbar to **`360×640`** for Segment 1 (and switch to tablet width **`768×1024`** or **`1024×768`** for Segment 2c to show the two-pane layout), and open **More tools → Sensors** so you can set Madurai GPS (`9.886453, 78.094188`).
 
 ---
 
@@ -40,15 +40,17 @@
 - **Say:**
   > "Notice the beat folds both listings into **one** card showing the code with billing history — `OA0812` — while keeping both records intact underneath. And we didn't filter it out for blank Status."
 
-### 2c. Outlet Brief → Check-In → `location_ambiguous` → 2-button confirm → `BDM-declared` (`1:35 – 2:30`)
+### 2c. Tablet Two-Pane Brief → Check-In → `BDM-declared` → Promise Carried Forward (`1:35 – 2:30`)
+- **Viewport:** Switch DevTools to tablet width **`768×1024`** (or landscape **`1024×768`**) so the Beat stays on the left and the Outlet Brief / Check-In opens on the right.
 - **Clicks:**
-  1. Tap the **`OA0812`** card → **Outlet Brief** opens. Point to: owner (`Arun Babu`, display only), tap-to-call `6377991158`, credit terms `15 credit days` (**no fake "amount owed"** because there is no receivables data), 6-month bar chart (`7→30→28→47→35→48` units), and the duplicate warning banner.
+  1. Tap the **`OA0812`** card → **Outlet Brief** opens in the right pane. Point to: owner (`Arun Babu`, display only), tap-to-call `6377991158`, credit terms `15 credit days` (**no fake "amount owed"** because there is no receivables data), 6-month bar chart (`7→30→28→47→35→48` units), and the duplicate warning banner. (Because there is no prior app-saved visit yet, no fake `"Last promise"` card appears — only the old-log remark if present, labelled `"from old log (not verified)"`.)
   2. In DevTools → Sensors, make sure Location is set to `9.886453, 78.094188` (`0 m` from the pin!).
-  3. Tap **`Start Check-In`**.
+  3. Tap **`Start Check-In`**. Notice the **`Draft saved`** indicator next to the live timer.
   4. Point at the amber banner: **`Check-in: Location ambiguous`** — *"Shares pin or sits within 50 m of another listing."* Even standing **0 m** on the pin, GPS **cannot** prove which listing you're in, so it refuses to fake a green pass.
   5. Point out the 2 buttons use **outlet name and code** (`Meenakshi Traders - Branch (OA0812)` vs `Meenakshi Traders (OA0169)`), **not** owner name — because only **199** unique owner names exist across **820** outlets (`Ravi Krishnan` is on 6 outlets in 4 towns).
-  6. Tap **`Meenakshi Traders - Branch (OA0812)`**, answer item 1 (`All good`) and item 5 (`5 units`), then tap **`Save Visit`**.
-  7. Show **Visit Saved**: **`Saved under record: OA0812`**, **`Confirmed at counter: OA0812 — Meenakshi Traders - Branch (BDM-declared)`**, `Check-in: location_ambiguous`, **computed duration** (never typed), and the big **`Next Stop`** button.
+  6. Tap **`Meenakshi Traders - Branch (OA0812)`**, answer item 1 (`All good`), pick a concrete item 3 promise (e.g. `Share EMI / scheme poster` + note `WhatsApp PDF`), enter item 5 (`5 units`), then tap **`Save Visit`**.
+  7. Show **Visit Saved**: **`Saved under record: OA0812`**, **`Confirmed at counter: OA0812 — Meenakshi Traders - Branch (BDM-declared)`**, `Check-in: location_ambiguous`, **computed duration** (never typed), and the updated **Day Tally strip** on the left Beat pane (`Done`, `Attempts`, `Collected`, `Order units`, noting it uses this device's date).
+  8. Tap **`OA0812`** again in the left pane to reopen the brief: show the new **`Last promise: Share EMI / scheme poster — WhatsApp PDF, saved <today>`** banner at the top with **`Done` / `Partly` / `Not yet` / `N/A`** chips (also editable inside existing item 3 during check-in — still strictly 5 items).
 
 ---
 

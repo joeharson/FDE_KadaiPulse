@@ -160,6 +160,35 @@
 - **How it was caught:** Release audit Section B & Section E risk sweep.
 - **Fix:** Documented plainly under Known Limitations in `README.md` (Medium/Low items, not changed per audit rules).
 
+---
+
+## 2026-12-19 — v1.1 Responsive Shell, Promise Carried Forward, Day Tally & UX Polish
+
+### 28. Duplicate DOM IDs risk in `setPrimaryCta` during responsive split
+- **What happened:** While adding `.detail-inline-cta` for tablet/desktop two-pane mode, rendering the primary button (`id="btn-start-visit"` / `id="btn-save-visit"`) in both `#sticky-footer` and `.detail-inline-cta` would have created duplicate IDs in the DOM.
+- **How it was caught:** Reviewing the two-pane rendering logic before committing Commit 1 (`40dd53d`).
+- **Fix:** Rendered the primary CTA in **one** active slot chosen by `isWide()` (`matchMedia("(min-width: 600px)")`).
+
+### 29. Five stray `[data-promise-status]` listener blocks injected into `app.js`
+- **What happened:** A multi-match edit during Commit 2 (`aa86411`) accidentally pasted `elDetail.querySelectorAll("[data-promise-status]")...` (referencing out-of-scope `draft` and `brief`) before `setPrimaryCta` in **five** functions (`loadBdms`, `loadBeat`, `openBrief`, `renderBrief`, `renderSaved`). They never threw at runtime only because `[data-promise-status]` only exists on the Visit screen.
+- **How it was caught:** Inspecting `app/static/app.js` while fixing the duplicate Back button, and then adding `assert js.count('querySelectorAll("[data-promise-status]")') == 1` in `tests/test_v11.py` — which caught the 3 additional stray copies after the first 2 were removed!
+- **Fix:** Commit `db735c1` removed all 5 stray blocks and kept the regression assertion in `tests/test_v11.py`.
+
+### 30. Duplicate `"Back to Today's Beat"` button on Saved screen when `nextStop` is `null`
+- **What happened:** Searching for `OA0812` leaves 1 item in `beatData.outlets`, so after saving, `findNextOutlet()` returns `null` and `nextBtn` becomes `"Back to Today's Beat"` — while `#btn-back-beat-2` rendered a second `"Back to Today's Beat"` button right above it.
+- **How it was caught:** Visually inspecting `qa_v11_screenshots/1280x800_04_saved.png` and `768x1024_05_offline_banner.png`.
+- **Fix:** Commit `db735c1` gated `#btn-back-beat-2` on `nextStop` being truthy and added a regression test in `tests/test_v11.py`.
+
+### 31. Regression guard and legacy QA selector broke after v1.1 DOM refactor
+- **What happened:** (a) `test_qa_regression_guards` expected the exact string `if (state.view !== "beat"`, which changed to `if (!keepDetail && state.view !== "beat") return;` when keeping the right pane open on desktop save; (b) `scripts/qa_browser.py` line 204 queried `#app`, which was renamed to `#shell` in the two-pane layout.
+- **How it was caught:** Running `pytest` after Commit 1 and re-running `scripts/qa_browser.py` on `v1.1`.
+- **Fix:** Updated the string check in `tests/test_app.py` (Commit 1) and changed `#app` → `#shell` in `scripts/qa_browser.py`; all 36 checks passed.
+
+### 32. Offline banner test in `qa_v11.py` assumed reload worked offline
+- **What happened:** First draft of `scripts/qa_v11.py` called `Page.reload` while emulating offline mode, which fails by design because `v1.1` has no service worker.
+- **How it was caught:** Checking the no-service-worker requirement before running `qa_v11.py`.
+- **Fix:** Tested the offline banner on an already-loaded page by dispatching the browser `offline` event while network emulation was offline.
+
 
 
 
