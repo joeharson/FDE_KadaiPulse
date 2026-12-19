@@ -1,0 +1,545 @@
+"""FastAPI server for The Counter Conversation."""
+from __future__ import annotations
+
+import json
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from app.checkin import evaluate_checkin, is_outlet_inherently_ambiguous
+from app.checklists import MAX_CHECKLIST_ITEMS, get_checklist_for_type
+from app.config import (
+    CLEAN_DIR,
+    DB_PATH,
+    DEFAULT_AS_OF_DATE,
+    DEFAULT_BEAT_LIMIT,
+    GPS_MAX_ACCURACY_M,
+    GPS_MAX_RADIUS_M,
+    GPS_VERIFIED_RADIUS_M,
+    STATIC_DIR,
+)
+from app.db import get_conn, seed_db
+
+
+def _credit_label(credit_days: int | None, credit_flag: str) -> str:
+    if credit_flag == "missing" or credit_days is None:
+        return "Not recorded — confirm with owner"
+    if credit_flag == "cod_mapped_to_0":
+        return "COD (0 credit days)"
+    if credit_days == 0:
+        return "0 credit days"
+    return f"{credit_days} credit days"
+
+
+def _prev_months(as_of_date: str, count: int = 6) -> list[str]:
+    y, m = int(as_of_date[:4]), int(as_of_date[5:7])
+    total = y * 12 + (m - 1)
+    out = []
+    for i in range(count - 1, -1, -1):
+        t = total - i
+        out.append(f"{t // 12:04d}-{t % 12 + 1:02d}")
+    return out
+
+
+def _parse_iso(ts: str) -> datetime:
+    s = ts.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+class VisitCreatePayload(BaseModel):
+    client_visit_id: str = Field(..., min_length=6, max_length=120)
+    bdm_code: str = Field(..., min_length=2, max_length=20)
+    outlet_code: str = Field(..., min_length=2, max_length=20)
+    started_at: str
+    saved_at: str
+    outcome_status: Literal["completed", "shop_closed", "owner_unavailable"] = "completed"
+    user_lat: float | None = None
+    user_lng: float | None = None
+    gps_accuracy_m: float | None = None
+    gps_error: str | None = None
+    confirmed_outlet_ref: str | None = None
+    checklist: dict[str, Any] = Field(default_factory=dict)
+    collected_amount_rs: int | None = Field(default=None, ge=0)
+    next_order_units: int | None = Field(default=None, ge=0)
+    next_order_tier: str | None = None
+    saved_offline: bool = False
+
+
+def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if CLEAN_DIR.exists() and (CLEAN_DIR / "outlets_clean.csv").exists():
+            seed_db(db_path=db_path, clean_dir=CLEAN_DIR, as_of_date=as_of_date)
+        yield
+
+    application = FastAPI(title="The Counter Conversation", version="1.0.0", lifespan=lifespan)
+
+    def db() -> Any:
+        return get_conn(db_path)
+
+    def get_as_of(conn: Any) -> str:
+        row = conn.execute("SELECT value FROM meta WHERE key='as_of_date'").fetchone()
+        return row["value"] if row else as_of_date
+
+    @application.get("/api/health")
+    def health() -> dict[str, Any]:
+        conn = db()
+        try:
+            aod = get_as_of(conn)
+            outlets_n = conn.execute("SELECT COUNT(*) FROM outlets").fetchone()[0]
+            rank_n = conn.execute("SELECT COUNT(*) FROM outlets WHERE is_hidden_pair_secondary=0").fetchone()[0]
+            new_v = conn.execute("SELECT COUNT(*) FROM new_visits").fetchone()[0]
+            beat_val = conn.execute(
+                "SELECT COALESCE(SUM(total_value_6m), 0) FROM outlets WHERE is_hidden_pair_secondary=0"
+            ).fetchone()[0]
+            return {
+                "status": "ok",
+                "as_of_date": aod,
+                "outlets": outlets_n,
+                "ranking_entries": rank_n,
+                "total_beat_value_6m": int(round(beat_val)),
+                "new_visits": new_v,
+                "default_beat_limit": DEFAULT_BEAT_LIMIT,
+                "gps_constants": {
+                    "verified_radius_m": GPS_VERIFIED_RADIUS_M,
+                    "max_radius_m": GPS_MAX_RADIUS_M,
+                    "max_accuracy_m": GPS_MAX_ACCURACY_M,
+                },
+            }
+        finally:
+            conn.close()
+
+    @application.get("/api/bdms")
+    def list_bdms() -> dict[str, Any]:
+        conn = db()
+        try:
+            today = datetime.now().strftime("%Y-%m-%d")
+            aod = get_as_of(conn)
+            rows = conn.execute("SELECT * FROM bdms ORDER BY bdm_code").fetchall()
+            out = []
+            for b in rows:
+                bc = b["bdm_code"]
+                total_entries = conn.execute(
+                    "SELECT COUNT(*) FROM outlets WHERE assigned_bdm_code=? AND is_hidden_pair_secondary=0",
+                    (bc,),
+                ).fetchone()[0]
+                done_today = conn.execute(
+                    "SELECT COUNT(DISTINCT outlet_code) FROM new_visits WHERE bdm_code=? AND visit_date=? AND outcome_status='completed'",
+                    (bc, today),
+                ).fetchone()[0]
+                revisit_today = conn.execute(
+                    "SELECT COUNT(DISTINCT outlet_code) FROM new_visits WHERE bdm_code=? AND visit_date=? AND outcome_status IN ('shop_closed','owner_unavailable') AND outlet_code NOT IN (SELECT outlet_code FROM new_visits WHERE bdm_code=? AND visit_date=? AND outcome_status='completed')",
+                    (bc, today, bc, today),
+                ).fetchone()[0]
+                out.append({
+                    "bdm_code": bc,
+                    "bdm_name": b["bdm_name"],
+                    "territory": b["territory"],
+                    "phone_clean": b["phone_clean"],
+                    "phone_flag": b["phone_flag"],
+                    "total_beat_entries": total_entries,
+                    "done_today": done_today,
+                    "revisit_today": revisit_today,
+                })
+            return {"as_of_date": aod, "default_beat_limit": DEFAULT_BEAT_LIMIT, "bdms": out}
+        finally:
+            conn.close()
+
+    @application.get("/api/bdms/{bdm_code}/beat")
+    def get_beat(
+        bdm_code: str,
+        limit: int = Query(default=DEFAULT_BEAT_LIMIT, ge=1, le=200),
+        include_all: bool = Query(default=False),
+        q: str = Query(default=""),
+    ) -> dict[str, Any]:
+        conn = db()
+        try:
+            bdm = conn.execute("SELECT * FROM bdms WHERE bdm_code=?", (bdm_code,)).fetchone()
+            if not bdm:
+                raise HTTPException(status_code=404, detail=f"Unknown BDM code: {bdm_code}")
+
+            aod = get_as_of(conn)
+            today = datetime.now().strftime("%Y-%m-%d")
+
+            # Today's latest outcome per outlet (for Done vs Revisit badge)
+            v_today = conn.execute(
+                "SELECT outlet_code, outcome_status, checkin_status, saved_at FROM new_visits WHERE bdm_code=? AND visit_date=? ORDER BY saved_at ASC",
+                (bdm_code, today),
+            ).fetchall()
+            status_map: dict[str, dict[str, str]] = {}
+            for vr in v_today:
+                oc = vr["outlet_code"]
+                prev = status_map.get(oc)
+                # Once completed today, keep completed; otherwise Revisit stays active
+                if prev and prev["outcome_status"] == "completed":
+                    continue
+                status_map[oc] = {
+                    "outcome_status": vr["outcome_status"],
+                    "badge": "Done" if vr["outcome_status"] == "completed" else "Revisit",
+                    "checkin_status": vr["checkin_status"],
+                }
+
+            all_rows = conn.execute(
+                """SELECT * FROM outlets
+                   WHERE assigned_bdm_code=? AND is_hidden_pair_secondary=0
+                   ORDER BY rank_in_bdm ASC""",
+                (bdm_code,),
+            ).fetchall()
+            total_in_territory = len(all_rows)
+
+            q_clean = q.strip().lower()
+            filtered = all_rows
+            if q_clean:
+                filtered = [
+                    r for r in all_rows
+                    if q_clean in r["outlet_name"].lower()
+                    or q_clean in r["outlet_code"].lower()
+                    or q_clean in (r["paired_outlet_code"] or "").lower()
+                    or q_clean in r["type"].lower()
+                ]
+                selected = filtered
+            elif include_all:
+                selected = filtered
+            else:
+                selected = filtered[:limit]
+
+            items = []
+            for r in selected:
+                oc = r["outlet_code"]
+                td = status_map.get(oc)
+                items.append({
+                    "outlet_code": oc,
+                    "outlet_name": r["outlet_name"],
+                    "outlet_name_missing": bool(r["outlet_name_missing"]),
+                    "type": r["type"],
+                    "town": r["town"],
+                    "rank_in_bdm": r["rank_in_bdm"],
+                    "priority_score": r["priority_score"],
+                    "score_bucket": r["score_bucket"],
+                    "counter_reason": r["counter_reason"],
+                    "total_value_6m": r["total_value_6m"],
+                    "val_last_month": r["val_last_month"],
+                    "val_prev_month": r["val_prev_month"],
+                    "paired_outlet_code": r["paired_outlet_code"],
+                    "pair_display_note": r["pair_display_note"],
+                    "is_ambiguous_listing": is_outlet_inherently_ambiguous(dict(r)),
+                    "coords_flag": r["coords_flag"],
+                    "today_status": td["badge"] if td else None,
+                    "today_outcome": td["outcome_status"] if td else None,
+                    "today_checkin_status": td["checkin_status"] if td else None,
+                })
+
+            return {
+                "as_of_date": aod,
+                "bdm": {
+                    "bdm_code": bdm["bdm_code"],
+                    "bdm_name": bdm["bdm_name"],
+                    "territory": bdm["territory"],
+                },
+                "default_beat_limit": DEFAULT_BEAT_LIMIT,
+                "total_in_territory": total_in_territory,
+                "showing_count": len(items),
+                "include_all": include_all or bool(q_clean),
+                "outlets": items,
+            }
+        finally:
+            conn.close()
+
+    @application.get("/api/outlets/{outlet_code}/brief")
+    def get_outlet_brief(outlet_code: str) -> dict[str, Any]:
+        conn = db()
+        try:
+            row = conn.execute("SELECT * FROM outlets WHERE outlet_code=?", (outlet_code,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail=f"Unknown outlet code: {outlet_code}")
+            o = dict(row)
+            aod = get_as_of(conn)
+            months = _prev_months(aod, 6)
+
+            # Collect partner & nearby <=50m listings for 2-button BDM-declared confirmation
+            partner_codes: set[str] = set()
+            if o["paired_outlet_code"]:
+                partner_codes.add(o["paired_outlet_code"])
+            if o["neighbour_codes_50m"]:
+                for c in o["neighbour_codes_50m"].split(";"):
+                    if c.strip():
+                        partner_codes.add(c.strip())
+            partner_codes.discard(outlet_code)
+
+            nearby_options = []
+            partner_summary = None
+            for pc in sorted(partner_codes):
+                pr = conn.execute("SELECT * FROM outlets WHERE outlet_code=?", (pc,)).fetchone()
+                if pr:
+                    pdict = dict(pr)
+                    opt = {
+                        "outlet_code": pdict["outlet_code"],
+                        "outlet_name": pdict["outlet_name"],
+                        "town": pdict["town"],
+                        "total_value_6m": pdict["total_value_6m_single_code"],
+                        "relation": "paired_duplicate" if pc == o["paired_outlet_code"] else "nearby_50m",
+                    }
+                    nearby_options.append(opt)
+                    if pc == o["paired_outlet_code"]:
+                        partner_summary = opt
+
+            # Monthly 6-mo billing (combine paired code ONLY when both are folded duplicate)
+            bill_codes = [outlet_code]
+            if o["paired_outlet_code"] and not o["is_hidden_pair_secondary"]:
+                bill_codes.append(o["paired_outlet_code"])
+            placeholders = ",".join("?" for _ in bill_codes)
+            b_rows = conn.execute(
+                f"SELECT month, SUM(units) as units, SUM(value) as value FROM billing_monthly WHERE outlet_code IN ({placeholders}) GROUP BY month",
+                bill_codes,
+            ).fetchall()
+            b_map = {br["month"]: (int(br["units"]), int(br["value"])) for br in b_rows}
+            billing_6m = [
+                {"month": m, "units": b_map.get(m, (0, 0))[0], "value": b_map.get(m, (0, 0))[1]}
+                for m in months
+            ]
+
+            # Latest non-burst historical visit (plus raw latest fallback)
+            lv = conn.execute(
+                """SELECT * FROM historical_visits
+                   WHERE outlet_code=? AND is_off_territory_burst=0
+                   ORDER BY visit_date_clean DESC, check_in_clean DESC, visit_id DESC LIMIT 1""",
+                (outlet_code,),
+            ).fetchone()
+            last_visit = None
+            if lv:
+                last_visit = {
+                    "visit_id": lv["visit_id"],
+                    "visit_date": lv["visit_date_clean"],
+                    "visit_date_ambiguous": bool(lv["visit_date_ambiguous"]),
+                    "purpose": lv["purpose_clean"] or "Not recorded",
+                    "remarks": lv["remarks_clean"] or "No remarks",
+                    "duration_mins": lv["duration_mins_clean"],
+                    "duration_missing": bool(lv["duration_missing"]),
+                    "is_closed_or_unavailable": bool(lv["is_closed_or_unavailable"]),
+                }
+
+            cred_label = _credit_label(o["credit_days_clean"], o["credit_days_flag"])
+            ambiguous = is_outlet_inherently_ambiguous(o)
+            confirm_choices = []
+            if ambiguous:
+                confirm_choices.append({
+                    "outlet_code": o["outlet_code"],
+                    "outlet_name": o["outlet_name"],
+                    "ref": f"{o['outlet_code']} — {o['outlet_name']}",
+                })
+                for opt in nearby_options:
+                    confirm_choices.append({
+                        "outlet_code": opt["outlet_code"],
+                        "outlet_name": opt["outlet_name"],
+                        "ref": f"{opt['outlet_code']} — {opt['outlet_name']}",
+                    })
+
+            # Saved visits today for this outlet
+            today = datetime.now().strftime("%Y-%m-%d")
+            today_visits = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT client_visit_id, outcome_status, checkin_status, duration_seconds, saved_at, confirmation_source FROM new_visits WHERE outlet_code=? AND visit_date=? ORDER BY saved_at DESC",
+                    (outlet_code, today),
+                ).fetchall()
+            ]
+
+            return {
+                "as_of_date": aod,
+                "outlet": {
+                    "outlet_code": o["outlet_code"],
+                    "outlet_name": o["outlet_name"],
+                    "outlet_name_missing": bool(o["outlet_name_missing"]),
+                    "type": o["type"],
+                    "town": o["town"],
+                    "assigned_bdm_code": o["assigned_bdm_code"],
+                    "owner_name": o["owner_name"] or "Not recorded",
+                    "phone_clean": o["phone_clean"] or "",
+                    "phone_raw": o["phone_raw"] or "",
+                    "phone_flag": o["phone_flag"] or "missing",
+                    "credit_days_clean": o["credit_days_clean"],
+                    "credit_days_flag": o["credit_days_flag"],
+                    "credit_label": cred_label,
+                    "latitude": o["latitude"],
+                    "longitude": o["longitude"],
+                    "coords_flag": o["coords_flag"],
+                    "status_clean": o["status_clean"] or "(blank)",
+                    "status_billing_mismatch": bool(o["status_billing_mismatch"]),
+                    "rank_in_bdm": o["rank_in_bdm"],
+                    "priority_score": o["priority_score"],
+                    "score_bucket": o["score_bucket"],
+                    "counter_reason": o["counter_reason"],
+                    "total_value_6m": o["total_value_6m"],
+                    "total_value_6m_single_code": o["total_value_6m_single_code"],
+                    "val_last_month": o["val_last_month"],
+                    "val_prev_month": o["val_prev_month"],
+                    "mom_pct_change": o["mom_pct_change"],
+                    "visits_nonburst_90d": o["visits_nonburst_90d"],
+                    "days_since_last_visit": o["days_since_last_visit"],
+                    "pair_display_note": o["pair_display_note"],
+                    "paired_outlet_code": o["paired_outlet_code"],
+                    "duplicate_pair_rule": o["duplicate_pair_rule"],
+                    "is_ambiguous_listing": ambiguous,
+                },
+                "billing_6m": billing_6m,
+                "partner_summary": partner_summary,
+                "confirm_choices": confirm_choices,
+                "last_visit": last_visit,
+                "checklist": get_checklist_for_type(o["type"], o["outlet_code"], cred_label),
+                "today_visits": today_visits,
+                "gps_constants": {
+                    "verified_radius_m": GPS_VERIFIED_RADIUS_M,
+                    "max_radius_m": GPS_MAX_RADIUS_M,
+                    "max_accuracy_m": GPS_MAX_ACCURACY_M,
+                },
+            }
+        finally:
+            conn.close()
+
+    @application.post("/api/visits")
+    def create_visit(payload: VisitCreatePayload) -> dict[str, Any]:
+        if len(payload.checklist) > MAX_CHECKLIST_ITEMS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Checklist cannot exceed {MAX_CHECKLIST_ITEMS} items.",
+            )
+
+        conn = db()
+        try:
+            # Idempotent offline retry: if client_visit_id already saved, return existing row
+            existing = conn.execute(
+                "SELECT * FROM new_visits WHERE client_visit_id=?",
+                (payload.client_visit_id,),
+            ).fetchone()
+            if existing:
+                return {"duplicate_ignored": True, "visit": dict(existing)}
+
+            bdm = conn.execute("SELECT * FROM bdms WHERE bdm_code=?", (payload.bdm_code,)).fetchone()
+            if not bdm:
+                raise HTTPException(status_code=404, detail=f"Unknown BDM code: {payload.bdm_code}")
+            row = conn.execute("SELECT * FROM outlets WHERE outlet_code=?", (payload.outlet_code,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail=f"Unknown outlet code: {payload.outlet_code}")
+            o = dict(row)
+
+            # Recompute duration server-side from timestamps (never typed!)
+            try:
+                started = _parse_iso(payload.started_at)
+                saved = _parse_iso(payload.saved_at)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=f"Invalid timestamp: {exc}") from exc
+            duration_seconds = max(0, int(round((saved - started).total_seconds())))
+
+            # Fetch nearby outlets for server-side check-in evaluation
+            nb_rows = conn.execute(
+                "SELECT outlet_code, outlet_name, latitude, longitude FROM outlets WHERE outlet_code != ? AND latitude IS NOT NULL AND longitude IS NOT NULL",
+                (payload.outlet_code,),
+            ).fetchall()
+            neighbours = [dict(r) for r in nb_rows]
+
+            checkin = evaluate_checkin(
+                outlet=o,
+                neighbours=neighbours,
+                user_lat=payload.user_lat,
+                user_lng=payload.user_lng,
+                gps_accuracy_m=payload.gps_accuracy_m,
+                gps_error=payload.gps_error,
+                confirmed_outlet_ref=payload.confirmed_outlet_ref,
+            )
+
+            # Require 2-button Outlet Name/Code confirmation when location_ambiguous
+            if checkin["requires_declaration"] and not (payload.confirmed_outlet_ref or "").strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="This listing is location_ambiguous. Tap one of the outlet name buttons to confirm (saved as BDM-declared).",
+                )
+
+            aod = get_as_of(conn)
+            visit_date = saved.astimezone().strftime("%Y-%m-%d")
+            now_iso = datetime.now(timezone.utc).isoformat()
+            checklist_str = json.dumps(payload.checklist, ensure_ascii=False)
+
+            with conn:
+                conn.execute(
+                    """INSERT INTO new_visits (
+                        client_visit_id, bdm_code, outlet_code, outlet_type, visit_date,
+                        started_at, saved_at, duration_seconds, outcome_status,
+                        checkin_status, checkin_reason, distance_m, gps_accuracy_m,
+                        user_lat, user_lng, confirmed_outlet_ref, confirmation_source,
+                        checklist_json, collected_amount_rs, next_order_units, next_order_tier,
+                        saved_offline, as_of_date_context, created_at
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        payload.client_visit_id,
+                        payload.bdm_code,
+                        payload.outlet_code,
+                        o["type"],
+                        visit_date,
+                        payload.started_at,
+                        payload.saved_at,
+                        duration_seconds,
+                        payload.outcome_status,
+                        checkin["checkin_status"],
+                        checkin["checkin_reason"],
+                        checkin["distance_m"],
+                        checkin["gps_accuracy_m"],
+                        payload.user_lat,
+                        payload.user_lng,
+                        (payload.confirmed_outlet_ref or "").strip(),
+                        checkin["confirmation_source"],
+                        checklist_str,
+                        payload.collected_amount_rs,
+                        payload.next_order_units,
+                        (payload.next_order_tier or "").strip(),
+                        1 if payload.saved_offline else 0,
+                        aod,
+                        now_iso,
+                    ),
+                )
+
+            saved_row = conn.execute(
+                "SELECT * FROM new_visits WHERE client_visit_id=?",
+                (payload.client_visit_id,),
+            ).fetchone()
+            return {"duplicate_ignored": False, "visit": dict(saved_row)}
+        finally:
+            conn.close()
+
+    @application.get("/api/bdms/{bdm_code}/visits/today")
+    def today_visits(bdm_code: str) -> dict[str, Any]:
+        conn = db()
+        try:
+            today = datetime.now().strftime("%Y-%m-%d")
+            rows = conn.execute(
+                """SELECT v.*, o.outlet_name FROM new_visits v
+                   JOIN outlets o ON o.outlet_code = v.outlet_code
+                   WHERE v.bdm_code=? AND v.visit_date=?
+                   ORDER BY v.saved_at DESC""",
+                (bdm_code, today),
+            ).fetchall()
+            return {"date": today, "count": len(rows), "visits": [dict(r) for r in rows]}
+        finally:
+            conn.close()
+
+    if STATIC_DIR.exists():
+        application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+        @application.get("/")
+        def index() -> FileResponse:
+            return FileResponse(str(STATIC_DIR / "index.html"))
+
+    return application
+
+
+app = create_app()

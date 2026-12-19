@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>The Counter Conversation</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-back" class="icon-btn hidden" aria-label="Go back">←</button>
+      <div>
+        <h1 id="page-title" class="topbar-title">Counter Conversation</h1>
+        <p id="page-subtitle" class="topbar-sub">Tamil Nadu Field Beat</p>
+      </div>
+    </div>
+    <span id="asof-badge" class="asof-badge">As of —</span>
+  </header>
+
+  <div id="sync-banner" class="sync-banner hidden" role="status">
+    <span id="sync-text"></span>
+    <button id="btn-sync" class="sync-btn" type="button">Sync now</button>
+  </div>
+
+  <main id="app" class="container" aria-live="polite"></main>
+
+  <footer id="sticky-footer" class="sticky-footer hidden"></footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

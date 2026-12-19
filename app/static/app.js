@@ -1,0 +1,999 @@
+/* The Counter Conversation — mobile-first JS (NO service worker).
+ * Offline means: an already-loaded page keeps working, and drafts + queued
+ * visits persist across page reloads via localStorage.
+ */
+(function () {
+  "use strict";
+
+  const LS_BDM = "cc_last_bdm";
+  const LS_OUTBOX = "cc_outbox_visits";
+  const LS_BEAT = (bc) => `cc_beat_${bc}`;
+  const LS_BRIEF = (oc) => `cc_brief_${oc}`;
+  const LS_DRAFT = (bc, oc) => `cc_draft_${bc}_${oc}`;
+
+  const state = {
+    view: "bdms", // bdms | beat | brief | visit | saved
+    asOfDate: "2026-07-31",
+    bdmCode: null,
+    bdmInfo: null,
+    beatData: null,
+    includeAll: false,
+    searchQuery: "",
+    brief: null,
+    draft: null,
+    savedResult: null,
+    timerHandle: null,
+  };
+
+  const elApp = document.getElementById("app");
+  const elTitle = document.getElementById("page-title");
+  const elSub = document.getElementById("page-subtitle");
+  const elAsof = document.getElementById("asof-badge");
+  const elBack = document.getElementById("btn-back");
+  const elFooter = document.getElementById("sticky-footer");
+  const elSyncBanner = document.getElementById("sync-banner");
+  const elSyncText = document.getElementById("sync-text");
+  const elBtnSync = document.getElementById("btn-sync");
+
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function inrShort(val) {
+    const n = Number(val || 0);
+    if (n <= 0) return "Rs 0";
+    if (n >= 1e7) return `Rs ${(n / 1e7).toFixed(2)} Cr`;
+    if (n >= 1e5) return `Rs ${(n / 1e5).toFixed(1)}L`;
+    return `Rs ${Math.round(n).toLocaleString("en-IN")}`;
+  }
+
+  function bucketLabel(b) {
+    const map = {
+      sharp_drop: ["Sharp drop", "pill-red"],
+      missed_last_month: ["Missed month", "pill-red"],
+      mild_drop: ["Softening", "pill-amber"],
+      lapsed_2m_plus: ["Lapsed 2m+", "pill-amber"],
+      volatile_or_sliding: ["Volatile", "pill-amber"],
+      steady_active: ["Steady", "pill-green"],
+      never_billed: ["Never billed", "pill-slate"],
+    };
+    return map[b] || [b || "—", "pill-slate"];
+  }
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "cv-" + Date.now() + "-" + Math.random().toString(16).slice(2, 10);
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m > 0 ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`;
+  }
+
+  function getLS(key, fallback = null) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function setLS(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {
+      /* ignore quota error */
+    }
+  }
+
+  function delLS(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  }
+
+  function getOutbox() {
+    return getLS(LS_OUTBOX, []);
+  }
+
+  function setOutbox(arr) {
+    setLS(LS_OUTBOX, arr);
+    renderSyncBanner();
+  }
+
+  function renderSyncBanner() {
+    const q = getOutbox();
+    if (!q.length) {
+      elSyncBanner.classList.add("hidden");
+      return;
+    }
+    elSyncBanner.classList.remove("hidden");
+    elSyncText.textContent = `${q.length} offline visit${q.length > 1 ? "s" : ""} waiting to sync`;
+  }
+
+  async function flushOutbox() {
+    const q = getOutbox();
+    if (!q.length) return;
+    elBtnSync.disabled = true;
+    const remaining = [];
+    let synced = 0;
+    for (const payload of q) {
+      try {
+        const res = await fetch("/api/visits", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          synced += 1;
+        } else if (res.status >= 400 && res.status < 500) {
+          remaining.push(payload);
+        } else {
+          remaining.push(payload);
+        }
+      } catch {
+        remaining.push(payload);
+      }
+    }
+    setOutbox(remaining);
+    elBtnSync.disabled = false;
+    if (synced > 0 && state.view === "beat" && state.bdmCode) {
+      loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
+    }
+  }
+
+  elBtnSync.addEventListener("click", flushOutbox);
+  window.addEventListener("online", flushOutbox);
+
+  function setHeader(title, sub, showBack) {
+    elTitle.textContent = title;
+    elSub.textContent = sub;
+    elAsof.textContent = `As of ${state.asOfDate}`;
+    elBack.classList.toggle("hidden", !showBack);
+  }
+
+  function setFooter(html) {
+    if (!html) {
+      elFooter.classList.add("hidden");
+      elFooter.innerHTML = "";
+    } else {
+      elFooter.classList.remove("hidden");
+      elFooter.innerHTML = html;
+    }
+  }
+
+  function stopTimer() {
+    if (state.timerHandle) {
+      clearInterval(state.timerHandle);
+      state.timerHandle = null;
+    }
+  }
+
+  elBack.addEventListener("click", () => {
+    stopTimer();
+    if (state.view === "beat") loadBdms();
+    else if (state.view === "brief") loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
+    else if (state.view === "visit") openBrief(state.brief.outlet.outlet_code);
+    else if (state.view === "saved") loadBeat(state.bdmCode, state.includeAll, state.searchQuery);
+  });
+
+  // ---- S1: Pick BDM ----
+  async function loadBdms() {
+    stopTimer();
+    state.view = "bdms";
+    setHeader("Counter Conversation", "Pick your name to open today's beat", false);
+    setFooter("");
+    elApp.innerHTML = `<div class="card"><p class="muted">Loading territories…</p></div>`;
+    try {
+      const res = await fetch("/api/bdms");
+      if (!res.ok) throw new Error("Failed to load BDMs");
+      const data = await res.json();
+      state.asOfDate = data.as_of_date;
+      elAsof.textContent = `As of ${state.asOfDate}`;
+      renderBdms(data.bdms);
+    } catch {
+      elApp.innerHTML = `<div class="banner banner-red"><strong>Cannot reach server.</strong> Check connection and reload.</div>`;
+    }
+  }
+
+  function renderBdms(bdms) {
+    const last = getLS(LS_BDM);
+    const ordered = [...bdms].sort((a, b) => (a.bdm_code === last ? -1 : b.bdm_code === last ? 1 : 0));
+    const cards = ordered
+      .map((b) => {
+        const pinned = b.bdm_code === last;
+        const donePill = b.done_today ? `<span class="pill pill-green">${b.done_today} done</span>` : "";
+        const revPill = b.revisit_today ? `<span class="pill pill-amber">${b.revisit_today} revisit</span>` : "";
+        return `
+          <button class="bdm-btn ${pinned ? "pinned" : ""}" data-bdm="${esc(b.bdm_code)}" type="button">
+            <span>
+              <span class="bdm-name">${esc(b.bdm_name)}${pinned ? " · Last used" : ""}</span>
+              <span class="bdm-meta">${esc(b.bdm_code)} · ${esc(b.territory)} · ${b.total_beat_entries} shops</span>
+            </span>
+            <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+              ${donePill}${revPill}
+              ${!donePill && !revPill ? `<span class="pill pill-blue">Open</span>` : ""}
+            </span>
+          </button>`;
+      })
+      .join("");
+    elApp.innerHTML = `
+      <div class="card">
+        <p class="section-label">Who is on the beat today?</p>
+        <p class="hint">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in historical logs).</p>
+      </div>
+      <div class="bdm-grid">${cards}</div>
+    `;
+    elApp.querySelectorAll("[data-bdm]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.getAttribute("data-bdm");
+        setLS(LS_BDM, code);
+        state.includeAll = false;
+        state.searchQuery = "";
+        loadBeat(code, false, "");
+      });
+    });
+  }
+
+  // ---- S2: Today's Beat ----
+  async function loadBeat(bdmCode, includeAll = false, q = "") {
+    stopTimer();
+    state.view = "beat";
+    state.bdmCode = bdmCode;
+    state.includeAll = includeAll;
+    state.searchQuery = q;
+    setFooter("");
+
+    const qs = new URLSearchParams({
+      limit: "7",
+      include_all: includeAll ? "true" : "false",
+      q: q || "",
+    });
+    try {
+      const res = await fetch(`/api/bdms/${encodeURIComponent(bdmCode)}/beat?${qs.toString()}`);
+      if (!res.ok) throw new Error("beat failed");
+      const data = await res.json();
+      state.asOfDate = data.as_of_date;
+      state.bdmInfo = data.bdm;
+      state.beatData = data;
+      if (!q && !includeAll) setLS(LS_BEAT(bdmCode), data);
+      renderBeat(data, false);
+    } catch {
+      const cached = getLS(LS_BEAT(bdmCode));
+      if (cached) {
+        state.beatData = cached;
+        state.bdmInfo = cached.bdm;
+        renderBeat(cached, true);
+      } else {
+        elApp.innerHTML = `<div class="banner banner-red">Offline and no cached beat found for ${esc(bdmCode)}.</div>`;
+      }
+    }
+  }
+
+  function renderBeat(data, fromCache) {
+    setHeader(
+      `${data.bdm.bdm_name} · ${data.bdm.territory}`,
+      data.include_all
+        ? `Showing ${data.showing_count} of ${data.total_in_territory} outlets`
+        : `Today's Top ${data.showing_count} of ${data.total_in_territory}`,
+      true
+    );
+
+    const outboxCodes = new Set(getOutbox().filter((x) => x.bdm_code === data.bdm.bdm_code).map((x) => x.outlet_code));
+
+    const cards = data.outlets
+      .map((o) => {
+        const [bTxt, bCls] = bucketLabel(o.score_bucket);
+        const queued = outboxCodes.has(o.outlet_code);
+        let statusCls = "";
+        let statusPill = "";
+        if (queued) {
+          statusCls = "status-revisit";
+          statusPill = `<span class="pill pill-amber">Queued offline</span>`;
+        } else if (o.today_status === "Done") {
+          statusCls = "status-done";
+          statusPill = `<span class="pill pill-green">Done today</span>`;
+        } else if (o.today_status === "Revisit") {
+          statusCls = "status-revisit";
+          statusPill = `<span class="pill pill-amber">Revisit</span>`;
+        }
+        const pairHtml = o.pair_display_note ? `<div class="pair-note">⚠ ${esc(o.pair_display_note)}</div>` : "";
+        const noGpsPill = o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS</span>` : "";
+        return `
+          <button class="beat-card ${statusCls}" data-outlet="${esc(o.outlet_code)}" type="button">
+            <div class="card-top">
+              <p class="outlet-title">#${o.rank_in_bdm} · ${esc(o.outlet_name)}</p>
+              <span class="score-num">${Number(o.priority_score).toFixed(1)}</span>
+            </div>
+            <div class="tag-row">
+              <span class="pill pill-slate">${esc(o.outlet_code)}</span>
+              <span class="pill pill-blue">${esc(o.type)}</span>
+              <span class="pill ${bCls}">${esc(bTxt)}</span>
+              ${statusPill}${noGpsPill}
+            </div>
+            <p class="reason">${esc(o.counter_reason)}</p>
+            ${pairHtml}
+          </button>`;
+      })
+      .join("");
+
+    const cacheBanner = fromCache
+      ? `<div class="banner banner-amber"><strong>Offline mode:</strong> showing your last cached beat. Visits save locally and sync later.</div>`
+      : "";
+
+    const toggleBtn = !data.include_all
+      ? `<button id="btn-show-all" class="btn btn-secondary mt-8" type="button">Show all ${data.total_in_territory} outlets</button>`
+      : `<button id="btn-show-top" class="btn btn-secondary mt-8" type="button">Back to Top 7</button>`;
+
+    elApp.innerHTML = `
+      ${cacheBanner}
+      <div class="card" style="padding:10px;">
+        <input id="beat-search" class="search-input" type="search" placeholder="Search shop name, code (e.g. OA0662), type" value="${esc(state.searchQuery)}">
+      </div>
+      ${cards || `<div class="card"><p class="muted">No outlets matched your search.</p></div>`}
+      ${toggleBtn}
+    `;
+
+    elApp.querySelectorAll("[data-outlet]").forEach((btn) => {
+      btn.addEventListener("click", () => openBrief(btn.getAttribute("data-outlet")));
+    });
+
+    const inp = document.getElementById("beat-search");
+    let t = null;
+    inp.addEventListener("input", () => {
+      clearTimeout(t);
+      t = setTimeout(() => loadBeat(state.bdmCode, state.includeAll, inp.value.trim()), 260);
+    });
+
+    const btnAll = document.getElementById("btn-show-all");
+    if (btnAll) btnAll.addEventListener("click", () => loadBeat(state.bdmCode, true, ""));
+    const btnTop = document.getElementById("btn-show-top");
+    if (btnTop) btnTop.addEventListener("click", () => loadBeat(state.bdmCode, false, ""));
+  }
+
+  // ---- SVG 6-mo Billing Sparkline ----
+  function renderSparkline(rows) {
+    const maxV = Math.max(1, ...rows.map((r) => r.value));
+    const w = 320, h = 112, padL = 8, padR = 8, top = 18, bot = 24;
+    const pw = w - padL - padR, ph = h - top - bot;
+    const step = pw / Math.max(1, rows.length);
+    const bw = step * 0.62;
+    const bars = rows
+      .map((r, i) => {
+        const cx = padL + step * (i + 0.5);
+        const bh = r.value > 0 ? Math.max(4, (r.value / maxV) * ph) : 2;
+        const by = top + ph - bh;
+        const color = r.value > 0 ? (i === rows.length - 1 ? "#1d4ed8" : "#60a5fa") : "#cbd5e1";
+        const mo = r.month.slice(5);
+        return `
+          <rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}"/>
+          <text x="${cx.toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">${r.units > 0 ? r.units + "u" : "0"}</text>
+          <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="#475569">${mo}</text>
+        `;
+      })
+      .join("");
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="112" aria-label="6-month billing units chart">${bars}</svg>`;
+  }
+
+  // ---- S3: Outlet Brief ----
+  async function openBrief(outletCode) {
+    stopTimer();
+    state.view = "brief";
+    elApp.innerHTML = `<div class="card"><p class="muted">Loading outlet brief…</p></div>`;
+    try {
+      const res = await fetch(`/api/outlets/${encodeURIComponent(outletCode)}/brief`);
+      if (!res.ok) throw new Error("brief failed");
+      const data = await res.json();
+      state.asOfDate = data.as_of_date;
+      state.brief = data;
+      setLS(LS_BRIEF(outletCode), data);
+      renderBrief(data, false);
+    } catch {
+      const cached = getLS(LS_BRIEF(outletCode));
+      if (cached) {
+        state.brief = cached;
+        renderBrief(cached, true);
+      } else {
+        elApp.innerHTML = `<div class="banner banner-red">Offline and no cached brief for ${esc(outletCode)}.</div>`;
+        setFooter("");
+      }
+    }
+  }
+
+  function renderBrief(data, fromCache) {
+    const o = data.outlet;
+    setHeader(o.outlet_name, `${o.outlet_code} · ${o.type} · ${o.town}`, true);
+
+    const [bTxt, bCls] = bucketLabel(o.score_bucket);
+    const phoneHtml = o.phone_clean
+      ? `<a class="btn btn-call mt-8" href="tel:${esc(o.phone_clean)}">Call ${esc(o.phone_clean)}</a>`
+      : `<button class="btn btn-secondary mt-8" disabled type="button">No valid phone on file${o.phone_raw ? " (raw: " + esc(o.phone_raw) + ")" : ""}</button>`;
+
+    const momTxt =
+      o.mom_pct_change == null
+        ? "—"
+        : `${o.mom_pct_change >= 0 ? "+" : ""}${(o.mom_pct_change * 100).toFixed(0)}% vs prev`;
+
+    const lv = data.last_visit;
+    const lvHtml = lv
+      ? `<div class="card">
+           <p class="section-label">Last visit (${esc(lv.visit_date)})</p>
+           <div class="tag-row">
+             <span class="pill pill-slate">${esc(lv.purpose)}</span>
+             ${lv.is_closed_or_unavailable ? `<span class="pill pill-amber">Closed / unavailable</span>` : ""}
+             ${lv.visit_date_ambiguous ? `<span class="pill pill-slate">Date DD/MM assumed</span>` : ""}
+           </div>
+           <p class="reason">${esc(lv.remarks)}</p>
+           <p class="muted mt-8">Legacy duration: ${lv.duration_missing ? "blank (not recorded)" : esc(lv.duration_mins) + " min (legacy unreliable)"}</p>
+         </div>`
+      : `<div class="card"><p class="section-label">Last visit</p><p class="muted">No non-burst historical visit logged.</p></div>`;
+
+    const pairHtml = o.pair_display_note
+      ? `<div class="banner banner-amber"><strong>Duplicate / branch listing:</strong> ${esc(o.pair_display_note)}. Both records are kept separately in master data — check-in will ask you to confirm by outlet name.</div>`
+      : "";
+
+    const mismatchHtml = o.status_billing_mismatch
+      ? `<div class="banner banner-slate"><strong>Status note:</strong> Master says <em>${esc(o.status_clean)}</em>, which conflicts with actual billing. Trust the 6-month trend below.</div>`
+      : "";
+
+    const cacheBanner = fromCache
+      ? `<div class="banner banner-amber"><strong>Offline mode:</strong> showing cached brief.</div>`
+      : "";
+
+    elApp.innerHTML = `
+      ${cacheBanner}
+      ${pairHtml}
+      ${mismatchHtml}
+      <div class="card">
+        <div class="tag-row" style="margin-top:0;">
+          <span class="pill ${bCls}">${esc(bTxt)} · Score ${Number(o.priority_score).toFixed(1)}</span>
+          <span class="pill pill-blue">${esc(o.type)}</span>
+          ${o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS pin</span>` : ""}
+        </div>
+        <p class="reason">${esc(o.counter_reason)}</p>
+        <p class="muted mt-8">Owner (display only): <strong>${esc(o.owner_name)}</strong></p>
+        ${phoneHtml}
+      </div>
+
+      <div class="card">
+        <p class="section-label">Billing performance (${esc(data.as_of_date.slice(0, 7))} vs prev)</p>
+        <div class="kpi-row">
+          <div class="kpi-box">
+            <div class="kpi-label">Latest month</div>
+            <div class="kpi-val">${inrShort(o.val_last_month)}</div>
+            <div class="muted">${esc(momTxt)}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">6-mo total</div>
+            <div class="kpi-val">${inrShort(o.total_value_6m)}</div>
+            <div class="muted">${o.visits_nonburst_90d} visit(s) in 90d</div>
+          </div>
+        </div>
+        <div class="mt-12">${renderSparkline(data.billing_6m)}</div>
+      </div>
+
+      <div class="card">
+        <p class="section-label">Credit terms</p>
+        <p style="margin:4px 0;font-weight:700;">${esc(o.credit_label)}</p>
+        <p class="muted">No receivables / amount-owed ledger is available in this system. Never guess a pending balance.</p>
+      </div>
+
+      ${lvHtml}
+    `;
+
+    const existingDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
+    const btnLabel = existingDraft ? "Resume Check-In (Draft Saved)" : "Start Check-In";
+    setFooter(`<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`);
+    document.getElementById("btn-start-visit").addEventListener("click", () => openVisit(data));
+  }
+
+  // ---- S4: Check-In + 5-item Checklist ----
+  function openVisit(brief) {
+    state.view = "visit";
+    const o = brief.outlet;
+    const key = LS_DRAFT(state.bdmCode, o.outlet_code);
+    let draft = getLS(key);
+    if (!draft) {
+      draft = {
+        client_visit_id: uuid(),
+        bdm_code: state.bdmCode,
+        outlet_code: o.outlet_code,
+        started_at: new Date().toISOString(),
+        outcome_status: "completed",
+        user_lat: null,
+        user_lng: null,
+        gps_accuracy_m: null,
+        gps_error: null,
+        gps_state: "idle", // idle | fetching | ok | error
+        confirmed_outlet_ref: "",
+        checklist: {},
+        collected_amount_rs: "",
+        next_order_units: "",
+        next_order_tier: "",
+      };
+      setLS(key, draft);
+    }
+    state.draft = draft;
+    renderVisit(brief, draft);
+    if (draft.gps_state === "idle" && o.coords_flag === "valid") {
+      captureGps();
+    }
+  }
+
+  function saveDraft() {
+    if (state.draft) {
+      setLS(LS_DRAFT(state.bdmCode, state.draft.outlet_code), state.draft);
+    }
+  }
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const p1 = (lat1 * Math.PI) / 180;
+    const p2 = (lat2 * Math.PI) / 180;
+    const dp = ((lat2 - lat1) * Math.PI) / 180;
+    const dl = ((lon2 - lon1) * Math.PI) / 180;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function computeLocalCheckinPreview(brief, draft) {
+    const o = brief.outlet;
+    const gc = brief.gps_constants || { verified_radius_m: 150, max_radius_m: 250, max_accuracy_m: 100 };
+    if (o.is_ambiguous_listing) {
+      return {
+        cls: "banner-amber",
+        badge: "Location ambiguous",
+        msg:
+          o.duplicate_pair_rule === "name_phone_match_no_coords"
+            ? "Possible duplicate listing (same name & phone, no GPS). Confirm the outlet name below (saved as BDM-declared)."
+            : "Shares pin or sits within 50 m of another listing. Confirm the outlet name below (saved as BDM-declared).",
+      };
+    }
+    if (o.coords_flag !== "valid") {
+      return {
+        cls: "banner-slate",
+        badge: "Unverifiable",
+        msg: "No GPS coordinates on file for this outlet. Visit will still save honestly.",
+      };
+    }
+    if (draft.gps_state === "fetching") {
+      return { cls: "banner-slate", badge: "Checking GPS…", msg: "Waiting for browser location…" };
+    }
+    if (draft.user_lat == null || draft.user_lng == null) {
+      return {
+        cls: "banner-red",
+        badge: "Unverifiable",
+        msg: draft.gps_error || "GPS denied or unavailable. Visit will still save as unverifiable.",
+      };
+    }
+    const d = Math.round(haversineM(draft.user_lat, draft.user_lng, o.latitude, o.longitude));
+    const acc = draft.gps_accuracy_m != null ? Math.round(draft.gps_accuracy_m) : null;
+    if (acc != null && acc > gc.max_accuracy_m) {
+      return {
+        cls: "banner-amber",
+        badge: "Unverifiable (low accuracy)",
+        msg: `Distance ~${d} m, but GPS accuracy (±${acc} m) exceeds ${gc.max_accuracy_m} m limit.`,
+      };
+    }
+    if (d <= gc.verified_radius_m) {
+      return {
+        cls: "banner-green",
+        badge: "Verified",
+        msg: `${d} m from outlet pin${acc != null ? ` (±${acc} m)` : ""}.`,
+      };
+    }
+    return {
+      cls: "banner-amber",
+      badge: "Unverifiable",
+      msg: `${d} m from outlet pin (verified <= ${gc.verified_radius_m} m, max ${gc.max_radius_m} m).`,
+    };
+  }
+
+  function captureGps() {
+    if (!navigator.geolocation) {
+      state.draft.gps_state = "error";
+      state.draft.gps_error = "Geolocation not supported on this device.";
+      saveDraft();
+      renderVisit(state.brief, state.draft);
+      return;
+    }
+    state.draft.gps_state = "fetching";
+    saveDraft();
+    renderVisit(state.brief, state.draft);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        state.draft.gps_state = "ok";
+        state.draft.user_lat = pos.coords.latitude;
+        state.draft.user_lng = pos.coords.longitude;
+        state.draft.gps_accuracy_m = pos.coords.accuracy;
+        state.draft.gps_error = null;
+        saveDraft();
+        if (state.view === "visit") renderVisit(state.brief, state.draft);
+      },
+      (err) => {
+        state.draft.gps_state = "error";
+        state.draft.gps_error =
+          err.code === 1
+            ? "GPS permission denied."
+            : err.code === 3
+              ? "GPS timed out."
+              : "GPS unavailable.";
+        saveDraft();
+        if (state.view === "visit") renderVisit(state.brief, state.draft);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+  }
+
+  function renderVisit(brief, draft) {
+    stopTimer();
+    const o = brief.outlet;
+    setHeader(o.outlet_name, `${o.outlet_code} · Timer running`, true);
+
+    const preview = computeLocalCheckinPreview(brief, draft);
+    const confirmHtml = o.is_ambiguous_listing
+      ? `<div class="mt-8">
+           <p class="section-label" style="font-size:14px;">Tap the exact outlet you are standing in (saved as BDM-declared):</p>
+           ${brief.confirm_choices
+             .map((c) => {
+               const active = draft.confirmed_outlet_ref === c.ref;
+               return `<button type="button" class="confirm-btn ${active ? "active" : ""}" data-confirm="${esc(c.ref)}">${esc(c.outlet_name)} <span class="muted">(${esc(c.outlet_code)})</span></button>`;
+             })
+             .join("")}
+         </div>`
+      : "";
+
+    const gpsRetryBtn =
+      o.coords_flag === "valid"
+        ? `<button type="button" id="btn-retry-gps" class="btn btn-secondary mt-8" style="min-height:44px;font-size:14px;">Refresh GPS reading</button>`
+        : "";
+
+    const isQuickExit = draft.outcome_status !== "completed";
+
+    const checklistHtml = isQuickExit
+      ? `<div class="card">
+           <p class="section-label">Quick attempt note (optional)</p>
+           <p class="hint">This counts as an attempt. The shop stays in today's beat marked <strong>Revisit</strong>.</p>
+           <input id="quick-note" class="text-input" type="text" placeholder="e.g. Owner back at 5 pm" value="${esc(draft.checklist.quick_note || "")}">
+         </div>`
+      : brief.checklist.map((item) => renderChecklistItem(item, draft)).join("");
+
+    elApp.innerHTML = `
+      <div class="banner ${preview.cls}">
+        <div class="inline-row">
+          <strong>Check-in: ${esc(preview.badge)}</strong>
+          <span id="live-timer" class="pill pill-slate">0s</span>
+        </div>
+        <div class="mt-8">${esc(preview.msg)}</div>
+        ${confirmHtml}
+        ${gpsRetryBtn}
+      </div>
+
+      <div class="card">
+        <p class="section-label">Counter outcome</p>
+        <div class="chips">
+          <button type="button" class="chip ${draft.outcome_status === "completed" ? "active" : ""}" data-outcome="completed">Owner met</button>
+          <button type="button" class="chip ${draft.outcome_status === "shop_closed" ? "active" : ""}" data-outcome="shop_closed">Shop closed</button>
+          <button type="button" class="chip ${draft.outcome_status === "owner_unavailable" ? "active" : ""}" data-outcome="owner_unavailable">Owner not available</button>
+        </div>
+      </div>
+
+      ${checklistHtml}
+    `;
+
+    // Live timer
+    const timerEl = document.getElementById("live-timer");
+    const tick = () => {
+      const elapsed = (Date.now() - new Date(draft.started_at).getTime()) / 1000;
+      if (timerEl) timerEl.textContent = formatDuration(elapsed);
+    };
+    tick();
+    state.timerHandle = setInterval(tick, 1000);
+
+    // Wire events
+    const retryBtn = document.getElementById("btn-retry-gps");
+    if (retryBtn) retryBtn.addEventListener("click", captureGps);
+
+    elApp.querySelectorAll("[data-confirm]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.confirmed_outlet_ref = b.getAttribute("data-confirm");
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    elApp.querySelectorAll("[data-outcome]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.outcome_status = b.getAttribute("data-outcome");
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    const quickNote = document.getElementById("quick-note");
+    if (quickNote) {
+      quickNote.addEventListener("input", () => {
+        draft.checklist.quick_note = quickNote.value;
+        saveDraft();
+      });
+    }
+
+    elApp.querySelectorAll("[data-chip-item]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const id = b.getAttribute("data-chip-item");
+        const val = b.getAttribute("data-val");
+        if (!draft.checklist[id] || typeof draft.checklist[id] !== "object") {
+          draft.checklist[id] = { choice: "", note: "" };
+        }
+        draft.checklist[id].choice = val;
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    elApp.querySelectorAll("[data-note-item]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const id = inp.getAttribute("data-note-item");
+        if (!draft.checklist[id] || typeof draft.checklist[id] !== "object") {
+          draft.checklist[id] = { choice: "", note: "" };
+        }
+        draft.checklist[id].note = inp.value;
+        saveDraft();
+      });
+    });
+
+    const colInp = document.getElementById("inp-collected");
+    if (colInp) {
+      colInp.addEventListener("input", () => {
+        draft.collected_amount_rs = colInp.value;
+        saveDraft();
+      });
+    }
+
+    const unitsInp = document.getElementById("inp-order-units");
+    if (unitsInp) {
+      unitsInp.addEventListener("input", () => {
+        draft.next_order_units = unitsInp.value;
+        saveDraft();
+      });
+    }
+
+    elApp.querySelectorAll("[data-quick-unit]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.next_order_units = b.getAttribute("data-quick-unit");
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    elApp.querySelectorAll("[data-tier]").forEach((b) => {
+      b.addEventListener("click", () => {
+        draft.next_order_tier = b.getAttribute("data-tier");
+        saveDraft();
+        renderVisit(brief, draft);
+      });
+    });
+
+    setFooter(`<button id="btn-save-visit" class="btn btn-primary" type="button">Save Visit</button>`);
+    document.getElementById("btn-save-visit").addEventListener("click", submitVisit);
+  }
+
+  function renderChecklistItem(item, draft) {
+    const valObj = draft.checklist[item.id] || {};
+    if (item.kind === "chips" || item.kind === "chips_note") {
+      const chips = item.options
+        .map(
+          (opt) =>
+            `<button type="button" class="chip ${valObj.choice === opt ? "active" : ""}" data-chip-item="${esc(item.id)}" data-val="${esc(opt)}">${esc(opt)}</button>`
+        )
+        .join("");
+      const note =
+        item.kind === "chips_note"
+          ? `<input class="text-input mt-8" type="text" data-note-item="${esc(item.id)}" placeholder="${esc(item.note_placeholder || "Note")}" value="${esc(valObj.note || "")}">`
+          : "";
+      return `<div class="card"><p class="section-label">${esc(item.label)}</p><div class="chips">${chips}</div>${note}</div>`;
+    }
+    if (item.kind === "number") {
+      return `
+        <div class="card">
+          <p class="section-label">${esc(item.label)}</p>
+          <p class="hint">${esc(item.hint || "")}</p>
+          <input id="inp-collected" class="num-input" type="number" min="0" inputmode="numeric" placeholder="${esc(item.placeholder || "0")}" value="${esc(draft.collected_amount_rs)}">
+        </div>`;
+    }
+    if (item.kind === "order_units") {
+      const quick = item.quick_units
+        .map(
+          (u) =>
+            `<button type="button" class="chip ${String(draft.next_order_units) === String(u) ? "active" : ""}" data-quick-unit="${u}">${u} units</button>`
+        )
+        .join("");
+      const tiers = item.tiers
+        .map(
+          (t) =>
+            `<button type="button" class="chip ${draft.next_order_tier === t ? "active" : ""}" data-tier="${esc(t)}">${esc(t)}</button>`
+        )
+        .join("");
+      return `
+        <div class="card">
+          <p class="section-label">${esc(item.label)}</p>
+          <div class="chips">${quick}</div>
+          <input id="inp-order-units" class="num-input mt-8" type="number" min="0" inputmode="numeric" placeholder="Or type units" value="${esc(draft.next_order_units)}">
+          <div class="chips mt-8">${tiers}</div>
+        </div>`;
+    }
+    return "";
+  }
+
+  async function submitVisit() {
+    const brief = state.brief;
+    const draft = state.draft;
+    const o = brief.outlet;
+
+    if (o.is_ambiguous_listing && !draft.confirmed_outlet_ref) {
+      alert("Please tap one of the outlet name buttons at the top to confirm which listing you visited (saved as BDM-declared).");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const savedAt = new Date().toISOString();
+    const collected =
+      draft.outcome_status === "completed" && draft.collected_amount_rs !== ""
+        ? Math.max(0, parseInt(draft.collected_amount_rs, 10) || 0)
+        : null;
+    const nextUnits =
+      draft.outcome_status === "completed" && draft.next_order_units !== ""
+        ? Math.max(0, parseInt(draft.next_order_units, 10) || 0)
+        : null;
+
+    // Build compact max-5-item checklist payload
+    const checklistPayload = {};
+    if (draft.outcome_status === "completed") {
+      brief.checklist.forEach((it) => {
+        if (it.id === "collected_amount_rs") checklistPayload[it.id] = collected;
+        else if (it.id === "next_order_units") checklistPayload[it.id] = { units: nextUnits, tier: draft.next_order_tier || "" };
+        else checklistPayload[it.id] = draft.checklist[it.id] || null;
+      });
+    } else if (draft.checklist.quick_note) {
+      checklistPayload.quick_note = draft.checklist.quick_note;
+    }
+
+    const payload = {
+      client_visit_id: draft.client_visit_id,
+      bdm_code: draft.bdm_code,
+      outlet_code: draft.outlet_code,
+      started_at: draft.started_at,
+      saved_at: savedAt,
+      outcome_status: draft.outcome_status,
+      user_lat: draft.user_lat,
+      user_lng: draft.user_lng,
+      gps_accuracy_m: draft.gps_accuracy_m,
+      gps_error: draft.gps_error,
+      confirmed_outlet_ref: draft.confirmed_outlet_ref || "",
+      checklist: checklistPayload,
+      collected_amount_rs: collected,
+      next_order_units: nextUnits,
+      next_order_tier: draft.next_order_tier || "",
+      saved_offline: false,
+    };
+
+    const btnSave = document.getElementById("btn-save-visit");
+    if (btnSave) {
+      btnSave.disabled = true;
+      btnSave.textContent = "Saving…";
+    }
+
+    try {
+      const res = await fetch("/api/visits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Server error" }));
+        alert(err.detail || "Could not save visit");
+        if (btnSave) {
+          btnSave.disabled = false;
+          btnSave.textContent = "Save Visit";
+        }
+        return;
+      }
+      const data = await res.json();
+      delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
+      stopTimer();
+      renderSaved(data.visit, false, o);
+    } catch {
+      payload.saved_offline = true;
+      const q = getOutbox();
+      if (!q.some((x) => x.client_visit_id === payload.client_visit_id)) {
+        q.push(payload);
+        setOutbox(q);
+      }
+      delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
+      stopTimer();
+      const durSec = Math.max(0, Math.round((new Date(savedAt) - new Date(draft.started_at)) / 1000));
+      renderSaved(
+        {
+          client_visit_id: payload.client_visit_id,
+          duration_seconds: durSec,
+          outcome_status: payload.outcome_status,
+          checkin_status: o.is_ambiguous_listing ? "location_ambiguous" : "unverifiable",
+          confirmation_source: payload.confirmed_outlet_ref ? "BDM-declared" : "",
+        },
+        true,
+        o
+      );
+    }
+  }
+
+  // ---- S5: Saved & Next Stop ----
+  function renderSaved(visit, offlineQueued, outlet) {
+    state.view = "saved";
+    setHeader("Visit Saved", `${outlet.outlet_name} (${outlet.outlet_code})`, true);
+
+    const outcomePill =
+      visit.outcome_status === "completed"
+        ? `<span class="pill pill-green">Owner met · Done</span>`
+        : `<span class="pill pill-amber">${esc(visit.outcome_status.replace("_", " "))} · Revisit</span>`;
+
+    const syncHtml = offlineQueued
+      ? `<div class="banner banner-amber"><strong>Saved offline.</strong> Queued safely on this phone and will sync automatically when network returns.</div>`
+      : `<div class="banner banner-green"><strong>Saved to server.</strong> Duration computed automatically from start to save.</div>`;
+
+    const nextStop = findNextOutlet(outlet.outlet_code);
+    const nextBtn = nextStop
+      ? `<button id="btn-next-stop" class="btn btn-primary" type="button">Next Stop: #${nextStop.rank_in_bdm} ${esc(nextStop.outlet_name)}</button>`
+      : `<button id="btn-back-beat" class="btn btn-primary" type="button">Back to Today's Beat</button>`;
+
+    elApp.innerHTML = `
+      ${syncHtml}
+      <div class="card">
+        <div class="tag-row" style="margin-top:0;">
+          ${outcomePill}
+          <span class="pill pill-slate">Check-in: ${esc(visit.checkin_status)}</span>
+          ${visit.confirmation_source ? `<span class="pill pill-amber">${esc(visit.confirmation_source)}</span>` : ""}
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-box">
+            <div class="kpi-label">Computed duration</div>
+            <div class="kpi-val">${formatDuration(visit.duration_seconds)}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Ref ID</div>
+            <div class="kpi-val" style="font-size:13px;word-break:break-all;">${esc(visit.client_visit_id.slice(0, 12))}</div>
+          </div>
+        </div>
+      </div>
+      <div class="row-gap">
+        <button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button>
+      </div>
+    `;
+
+    setFooter(nextBtn);
+    const nb = document.getElementById("btn-next-stop");
+    if (nb && nextStop) nb.addEventListener("click", () => openBrief(nextStop.outlet_code));
+    const bb = document.getElementById("btn-back-beat");
+    if (bb) bb.addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, ""));
+    document.getElementById("btn-back-beat-2").addEventListener("click", () => loadBeat(state.bdmCode, state.includeAll, ""));
+  }
+
+  function findNextOutlet(currentCode) {
+    const list = (state.beatData && state.beatData.outlets) || [];
+    const idx = list.findIndex((x) => x.outlet_code === currentCode);
+    if (idx >= 0 && idx + 1 < list.length) return list[idx + 1];
+    return list.find((x) => x.outlet_code !== currentCode && x.today_status !== "Done") || null;
+  }
+
+  // Boot
+  renderSyncBanner();
+  loadBdms();
+  if (navigator.onLine) flushOutbox();
+})();
