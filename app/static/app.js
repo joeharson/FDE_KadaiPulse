@@ -168,7 +168,7 @@
   const elBtnSync = document.getElementById("btn-sync");
 
   function isWide() {
-    return window.innerWidth >= 600;
+    return window.innerWidth >= 900;
   }
 
   function setView(v) {
