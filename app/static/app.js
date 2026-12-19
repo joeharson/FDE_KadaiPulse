@@ -343,7 +343,7 @@
     elApp.innerHTML = `
       ${cacheBanner}
       <div class="card" style="padding:10px;">
-        <input id="beat-search" class="search-input" type="search" placeholder="Search shop name, code (e.g. OA0662), type" value="${esc(state.searchQuery)}">
+        <input id="beat-search" class="search-input" type="search" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
       </div>
       ${cards || `<div class="card"><p class="muted">No outlets matched your search.</p></div>`}
       ${toggleBtn}
