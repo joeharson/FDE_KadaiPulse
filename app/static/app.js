@@ -101,11 +101,11 @@
     }
 
     const rMeters = Number(nm.radius_m || 50);
-    const W = 280;
+    const W = 360;
     const H = 200;
     const cx = W / 2;
     const cy = H / 2;
-    const maxRpx = 70;
+    const maxRpx = 68;
     const scale = maxRpx / rMeters;
 
     const peerEls = (nm.neighbours || []).map((n, i) => {
@@ -123,7 +123,7 @@
       const py = Math.max(20, Math.min(H - 22, cy + dy));
       const distLbl = isZero ? "0.0 m (same pin)" : `${Number(n.distance_m).toFixed(1)} m`;
       const anchor = px >= cx ? "start" : "end";
-      const tx = px + (px >= cx ? 9 : -9);
+      const tx = px + (px >= cx ? 10 : -10);
       return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3 2"/>
               <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
               <text x="${tx.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="#78350f">${esc(n.outlet_code)}: ${distLbl}</text>`;
