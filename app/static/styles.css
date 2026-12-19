@@ -499,6 +499,37 @@ html, body {
 .mt-12 { margin-top: 12px; }
 .muted { color: var(--muted); font-size: 13px; }
 
+/* Focus visibility & reduced motion (accessibility) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.topbar button:focus-visible {
+  outline-color: #93c5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.draft-indicator {
+  font-size: 12px;
+  font-weight: 700;
+  color: #166534;
+  background: #dcfce7;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
 .tally-strip {
   background: var(--surface);
   border: 1.5px solid var(--line);

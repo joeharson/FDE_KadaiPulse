@@ -207,3 +207,22 @@ def test_day_tally_api_and_ui_label(tmp_path: Path) -> None:
     assert "day-tally" in js
 
 
+def test_ux_polish_a11y_and_states() -> None:
+    html = Path("app/static/index.html").read_text(encoding="utf-8")
+    css = Path("app/static/styles.css").read_text(encoding="utf-8")
+    js = Path("app/static/app.js").read_text(encoding="utf-8")
+    assert "focus-visible" in css
+    assert "prefers-reduced-motion: reduce" in css
+    assert 'aria-label="Go back"' in html
+    assert 'aria-label="Search outlets' in js
+    assert 'id="draft-status"' in js
+    assert "btn-retry-beat" in js
+    assert "btn-retry-brief" in js
+    assert "btn-retry-bdms" in js
+    assert "Offline queue:" in js
+    # Tap targets >= 48px defined in CSS
+    assert "min-height: 48px;" in css
+    assert "min-width: 48px;" in css
+
+
+

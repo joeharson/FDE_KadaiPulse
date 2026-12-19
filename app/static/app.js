@@ -134,12 +134,18 @@
 
   function renderSyncBanner() {
     const q = getOutbox();
-    if (!q.length) {
+    if (!q.length && navigator.onLine) {
       elSyncBanner.classList.add("hidden");
       return;
     }
     elSyncBanner.classList.remove("hidden");
-    elSyncText.textContent = `Offline queue: ${q.length} visit${q.length > 1 ? "s" : ""} waiting to sync`;
+    if (!q.length && !navigator.onLine) {
+      elSyncText.textContent = "Offline — already-loaded screens keep working; visits will queue locally.";
+      elBtnSync.classList.add("hidden");
+    } else {
+      elSyncText.textContent = `Offline queue: ${q.length} visit${q.length > 1 ? "s" : ""} waiting to sync`;
+      elBtnSync.classList.remove("hidden");
+    }
   }
 
   async function flushOutbox() {
@@ -169,7 +175,11 @@
   }
 
   elBtnSync.addEventListener("click", flushOutbox);
-  window.addEventListener("online", flushOutbox);
+  window.addEventListener("online", () => {
+    renderSyncBanner();
+    flushOutbox();
+  });
+  window.addEventListener("offline", renderSyncBanner);
 
   function setHeader(title, sub, showBack) {
     elTitle.textContent = title;
@@ -360,7 +370,13 @@
         state.bdmInfo = cached.bdm;
         renderBeat(cached, true, keepDetail);
       } else {
-        elList.innerHTML = `<div class="banner banner-red">Offline and no cached beat found for ${esc(bdmCode)}.</div>`;
+        elList.innerHTML = `
+          <div class="banner banner-red">
+            <strong>Offline</strong> and no cached beat found for ${esc(bdmCode)}.
+            <button id="btn-retry-beat" class="btn btn-secondary mt-8" type="button">Retry</button>
+          </div>`;
+        const rb = document.getElementById("btn-retry-beat");
+        if (rb) rb.addEventListener("click", () => loadBeat(bdmCode, includeAll, q, keepDetail));
       }
     }
   }
@@ -741,6 +757,14 @@
   function saveDraft() {
     if (state.draft) {
       setLS(LS_DRAFT(state.bdmCode, state.draft.outlet_code), state.draft);
+      const ind = elDetail.querySelector("#draft-status");
+      if (ind) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        ind.textContent = `Draft saved ${hh}:${mm}`;
+        ind.classList.remove("hidden");
+      }
     }
   }
 
@@ -879,9 +903,12 @@
 
     elDetail.innerHTML = `
       <div class="banner ${preview.cls}">
-        <div class="inline-row">
+        <div class="inline-row" style="flex-wrap:wrap;gap:6px;">
           <strong>Check-in: ${esc(preview.badge)}</strong>
-          <span id="live-timer" class="pill pill-slate">0s</span>
+          <span style="display:flex;gap:6px;align-items:center;">
+            <span id="draft-status" class="draft-indicator" role="status">Draft saved</span>
+            <span id="live-timer" class="pill pill-slate">0s</span>
+          </span>
         </div>
         <div class="mt-8">${esc(preview.msg)}</div>
         ${confirmHtml}
