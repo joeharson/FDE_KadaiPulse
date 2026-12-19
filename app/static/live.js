@@ -1,4 +1,4 @@
-/* Read-only Live Board — SSE with automatic 5-second polling fallback. */
+/* Read-only Live Board — SSE with automatic 5-second polling fallback + in-memory DEMO replay. */
 (function () {
   "use strict";
 
@@ -9,8 +9,15 @@
   let es = null;
   let bdmListPopulated = false;
   let currentDate = deviceDateISO();
+  let realVisits = [];
+  let demoEvents = [];
+  let demoActive = false;
 
   const elBadge = document.getElementById("stream-badge");
+  const elDemoBadge = document.getElementById("demo-badge");
+  const elDemoBanner = document.getElementById("demo-banner");
+  const elBtnDemoStart = document.getElementById("btn-demo-start");
+  const elBtnDemoStop = document.getElementById("btn-demo-stop");
   const elDateBadge = document.getElementById("live-date-badge");
   const elCounts = document.getElementById("live-counts");
   const elNote = document.getElementById("live-tally-note");
@@ -66,9 +73,19 @@
     }
   }
 
+  function setDemoUi(on) {
+    demoActive = on;
+    elDemoBadge.classList.toggle("hidden", !on);
+    elDemoBanner.classList.toggle("hidden", !on);
+    elBtnDemoStop.classList.toggle("hidden", !on);
+    elBtnDemoStart.classList.toggle("hidden", on);
+  }
+
   function renderCounts(c, dateStr) {
     elDateBadge.textContent = dateStr;
-    elNote.textContent = `Counts visits saved today (${dateStr}, this device's date).`;
+    elNote.textContent = demoEvents.length
+      ? `Counts show ${realVisits.length} real DB visit(s) saved today (${dateStr}); DEMO sample rows excluded.`
+      : `Counts visits saved today (${dateStr}, this device's date).`;
     elCounts.innerHTML = `
       <div class="tally-cell"><span class="tally-val">${c.total}</span><span class="tally-lbl">Total</span></div>
       <div class="tally-cell"><span class="tally-val">${c.verified}</span><span class="tally-lbl">Verified</span></div>
@@ -87,18 +104,21 @@
     return `<span class="pill pill-red">${esc(st || "unverifiable")}</span>`;
   }
 
-  function renderFeed(visits) {
-    if (!visits.length) {
+  function renderFeed() {
+    const combined = [...demoEvents, ...realVisits];
+    if (!combined.length) {
       elFeed.innerHTML = `<div class="card empty-detail" role="status">
         <p style="margin:0;font-weight:700;color:var(--ink);">No visits saved yet today</p>
-        <p class="muted" style="margin:6px 0 0;">As BDMs tap Save Visit in the app, rows appear here immediately.</p>
+        <p class="muted" style="margin:6px 0 0;">As BDMs tap Save Visit in the app, rows appear here immediately. Or tap <strong>Start DEMO replay</strong> above to preview sample events in memory.</p>
       </div>`;
       return;
     }
 
     elFeed.innerHTML = `<div class="live-list">
-      ${visits
+      ${combined
         .map((v) => {
+          const isDemo = Boolean(v.demo);
+          const demoChip = isDemo ? `<span class="pill demo-badge">DEMO</span>` : "";
           const outcomeChip =
             v.outcome_status === "completed"
               ? `<span class="pill pill-blue">Done</span>`
@@ -112,7 +132,7 @@
           const offlineChip = v.saved_offline
             ? `<span class="pill pill-slate">Synced from offline</span>`
             : "";
-          return `<article class="card live-row">
+          return `<article class="card live-row ${isDemo ? "demo-row" : ""}">
             <div class="inline-row" style="flex-wrap:wrap;gap:6px;">
               <div>
                 <strong class="live-outlet">${esc(v.outlet_name)}</strong>
@@ -122,6 +142,7 @@
             </div>
             <p class="muted" style="margin:4px 0 6px;">${esc(v.bdm_name)} (${esc(v.bdm_code)} · ${esc(v.territory)}) · ${esc(v.outlet_type)}</p>
             <div class="tag-row" style="margin-top:0;">
+              ${demoChip}
               ${statusPill(v.checkin_status)}
               ${outcomeChip}
               ${srcChip}
@@ -153,8 +174,9 @@
         });
         bdmListPopulated = true;
       }
+      realVisits = data.visits || [];
       renderCounts(data.counts, data.date);
-      renderFeed(data.visits);
+      renderFeed();
     } catch {
       elFeed.innerHTML = `<div class="card"><p class="banner banner-red" style="margin:0;">Could not load live board snapshot. Retrying every 5s.</p></div>`;
     }
@@ -170,7 +192,31 @@
       es.addEventListener("connected", () => {
         setStreamState(true, "Live connected (SSE)");
       });
-      es.addEventListener("visit_saved", () => {
+      es.addEventListener("visit_saved", (ev) => {
+        try {
+          const data = JSON.parse(ev.data || "{}");
+          if (data.demo) {
+            if (!demoEvents.some((x) => x.client_visit_id === data.client_visit_id)) {
+              demoEvents.unshift(data);
+            }
+            setDemoUi(true);
+            renderCounts(
+              {
+                total: realVisits.length,
+                verified: realVisits.filter((x) => x.checkin_status === "verified").length,
+                location_ambiguous: realVisits.filter((x) => x.checkin_status === "location_ambiguous").length,
+                unverifiable: realVisits.filter((x) => x.checkin_status === "unverifiable").length,
+                completed: realVisits.filter((x) => x.outcome_status === "completed").length,
+                attempts: realVisits.filter((x) => x.outcome_status !== "completed").length,
+                collected_rs: realVisits.reduce((a, x) => a + Number(x.collected_amount_rs || 0), 0),
+                next_order_units: realVisits.reduce((a, x) => a + Number(x.next_order_units || 0), 0),
+              },
+              currentDate
+            );
+            renderFeed();
+            return;
+          }
+        } catch {}
         fetchBoard();
       });
       es.onerror = () => {
@@ -180,6 +226,23 @@
       setStreamState(false, "Stream dropped — polling every 5s");
     }
   }
+
+  elBtnDemoStart.addEventListener("click", async () => {
+    demoEvents = [];
+    setDemoUi(true);
+    try {
+      await fetch("/api/live-board/demo/start", { method: "POST" });
+    } catch {}
+  });
+
+  elBtnDemoStop.addEventListener("click", async () => {
+    try {
+      await fetch("/api/live-board/demo/stop", { method: "POST" });
+    } catch {}
+    demoEvents = [];
+    setDemoUi(false);
+    fetchBoard();
+  });
 
   elBdmSelect.addEventListener("change", () => {
     bdmFilter = elBdmSelect.value;

@@ -32,7 +32,7 @@ from app.config import (
     STATIC_DIR,
 )
 from app.db import ensure_migrations, get_conn, seed_db
-from app.events import EventBroadcaster, format_sse
+from app.events import DemoReplayController, EventBroadcaster, format_sse
 
 
 SLIPPING_BUCKETS = {"sharp_drop", "mild_drop", "missed_last_month", "volatile_or_sliding"}
@@ -326,7 +326,9 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
 
     application = FastAPI(title="The Counter Conversation", version="1.3.0", lifespan=lifespan)
     broadcaster = EventBroadcaster()
+    demo_replay = DemoReplayController(broadcaster)
     application.state.broadcaster = broadcaster
+    application.state.demo_replay = demo_replay
     analytics_store = AnalyticsStore(CLEAN_DIR)
 
     def db() -> Any:
@@ -1011,6 +1013,18 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
             return _compute_nearby_next(conn, o, bc, today, limit=3)
         finally:
             conn.close()
+
+    @application.post("/api/live-board/demo/start")
+    async def demo_start() -> dict[str, Any]:
+        return await demo_replay.start()
+
+    @application.post("/api/live-board/demo/stop")
+    async def demo_stop() -> dict[str, Any]:
+        return await demo_replay.stop()
+
+    @application.get("/api/live-board/demo/status")
+    def demo_status() -> dict[str, Any]:
+        return demo_replay.status()
 
     @application.get("/api/live-board")
     def get_live_board(

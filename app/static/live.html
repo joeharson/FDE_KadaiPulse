@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
   <title>Live Board — Counter Conversation</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -17,67 +20,89 @@
         </div>
       </div>
       <div class="topbar-right">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false">Dark</button>
         <span id="live-date-badge" class="asof-badge">Today</span>
       </div>
     </div>
   </header>
 
-  <main class="page-wide" id="live-main">
-    <div class="inline-wrap" style="margin-bottom:12px;">
-      <span id="stream-badge" class="pill pill-slate" role="status" aria-live="polite">Connecting to live stream…</span>
-      <nav class="subnav" aria-label="App pages">
-        <a href="/" class="nav-pill">BDM App</a>
-        <a href="/live" class="nav-pill active" aria-current="page">Live Board</a>
-        <a href="/analytics" class="nav-pill">Analytics</a>
-      </nav>
-    </div>
+  <div class="app-frame">
+    <nav class="side-nav" aria-label="Primary navigation">
+      <a href="/" class="side-link">Beat</a>
+      <a href="/live" class="side-link active" aria-current="page">Live</a>
+      <a href="/analytics" class="side-link">Insights</a>
+    </nav>
 
-    <div class="banner banner-slate" role="note">
-      <strong>Read-only view (no login).</strong> Shows visits saved today on this device's date via the Counter Conversation app.
-      Live updates use single-process SSE (no continuous GPS tracking — location is read only at check-in) with automatic 5-second polling fallback if the stream drops.
-    </div>
-
-    <section class="tally-strip" aria-label="Live visit counts">
-      <div class="tally-grid live-kpi-grid" id="live-counts">
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Total</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Verified</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Ambiguous</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Unverifiable</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Done</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Attempts</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Collected</span></div>
-        <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Order units</span></div>
-      </div>
-      <p class="tally-note" id="live-tally-note">Counts visits saved today (this device's date).</p>
-    </section>
-
-    <section class="card" aria-label="Filters">
-      <div class="filter-bar">
-        <div class="filter-group">
-          <label for="filter-bdm" class="section-label">BDM</label>
-          <select id="filter-bdm" class="text-input select-input" aria-label="Filter by BDM">
-            <option value="">All BDMs</option>
-          </select>
+    <main class="page-wide" id="live-main">
+      <div class="inline-wrap" style="margin-bottom:12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="stream-badge" class="pill pill-slate" role="status" aria-live="polite">Connecting to live stream…</span>
+          <span id="demo-badge" class="pill demo-badge hidden" role="status">DEMO replay active (in-memory only)</span>
         </div>
-        <div class="filter-group">
-          <span class="section-label">Status</span>
-          <div class="chips" id="filter-status-chips" role="group" aria-label="Filter by check-in or outcome status">
-            <button type="button" class="chip active" data-status="">All</button>
-            <button type="button" class="chip" data-status="verified">Verified</button>
-            <button type="button" class="chip" data-status="location_ambiguous">Ambiguous</button>
-            <button type="button" class="chip" data-status="unverifiable">Unverifiable</button>
-            <button type="button" class="chip" data-status="completed">Done</button>
-            <button type="button" class="chip" data-status="revisit">Revisit</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-demo-start" class="chip">Start DEMO replay</button>
+          <button type="button" id="btn-demo-stop" class="chip hidden">Stop DEMO</button>
+        </div>
+      </div>
+
+      <div id="demo-banner" class="banner banner-amber hidden" role="note">
+        <strong>DEMO mode — sample events in memory only.</strong> Not saved to SQLite and excluded from Analytics and the BDM beat tally.
+      </div>
+
+      <div class="banner banner-slate" role="note">
+        <strong>Read-only view (no login).</strong> Shows visits saved today on this device's date via the Counter Conversation app.
+        Live updates use single-process SSE (no continuous GPS tracking — location is read only at check-in) with automatic 5-second polling fallback if the stream drops.
+      </div>
+
+      <section class="tally-strip" aria-label="Live visit counts">
+        <div class="tally-grid live-kpi-grid" id="live-counts">
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Total</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Verified</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Ambiguous</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Unverifiable</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Done</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Attempts</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Collected</span></div>
+          <div class="tally-cell"><span class="tally-val">—</span><span class="tally-lbl">Order units</span></div>
+        </div>
+        <p class="tally-note" id="live-tally-note">Counts visits saved today (this device's date).</p>
+      </section>
+
+      <section class="card" aria-label="Filters">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label for="filter-bdm" class="section-label">BDM</label>
+            <select id="filter-bdm" class="text-input select-input" aria-label="Filter by BDM">
+              <option value="">All BDMs</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="section-label">Status</span>
+            <div class="chips" id="filter-status-chips" role="group" aria-label="Filter by check-in or outcome status">
+              <button type="button" class="chip active" data-status="">All</button>
+              <button type="button" class="chip" data-status="verified">Verified</button>
+              <button type="button" class="chip" data-status="location_ambiguous">Ambiguous</button>
+              <button type="button" class="chip" data-status="unverifiable">Unverifiable</button>
+              <button type="button" class="chip" data-status="completed">Done</button>
+              <button type="button" class="chip" data-status="revisit">Revisit</button>
+            </div>
           </div>
         </div>
+      </section>
+
+      <div id="live-feed" aria-live="polite">
+        <div class="card skeleton-card"><div class="skel skel-lg"></div><div class="skel skel-sm"></div></div>
       </div>
-    </section>
+    </main>
 
-    <div id="live-feed" aria-live="polite">
-      <div class="card skeleton-card"><div class="skel skel-lg"></div><div class="skel skel-sm"></div></div>
-    </div>
-  </main>
+    <nav class="bottom-tabs" aria-label="Mobile navigation">
+      <a href="/" class="tab-link">Beat</a>
+      <a href="/live" class="tab-link active" aria-current="page">Live</a>
+      <a href="/analytics" class="tab-link">Insights</a>
+    </nav>
+  </div>
 
+  <script src="/static/ui.js"></script>
   <script src="/static/live.js"></script>
 </body>
 </html>
