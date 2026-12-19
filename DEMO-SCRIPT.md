@@ -30,8 +30,8 @@
 ### 2b. Score & counter reason in the Beat (`1:05 – 1:35`)
 - **Screen:** App at `http://127.0.0.1:8000`.
 - **Clicks:**
-  1. Tap **`Prakash M · BDM002 · Madurai`**.
-  2. Point briefly at the default **Top 7** stops (median 7 visits/day in the data).
+  1. Point at the **`Start here`** card on `/` and tap **`Prakash M · BDM002 · Madurai`**.
+  2. Point briefly at the default **Top 7** stops (median 7 visits/day in old log (not verified)) plus **`Follow-ups due`** if any prior promises were marked `Partly` or `Not yet`.
   3. Type **`OA0812`** into the search box (`Search name, code, or type`) — *or tap **`Show all 64 outlets`** and scroll down (`OA0812` is rank **`#13`**, outside the default Top 7)*.
 - **Point to on screen:**
   - `#13 · Meenakshi Traders - Branch`, score **`8.8`**, pill `Steady`, `Mobile Specialist`.
@@ -43,15 +43,15 @@
 ### 2c. Tablet Two-Pane Brief → Check-In → `BDM-declared` → Promise Carried Forward (`1:35 – 2:30`)
 - **Viewport:** Switch DevTools to tablet width **`768×1024`** (or landscape **`1024×768`**) so the Beat stays on the left and the Outlet Brief / Check-In opens on the right.
 - **Clicks:**
-  1. Tap the **`OA0812`** card → **Outlet Brief** opens in the right pane. Expand **`Why this rank?`** (`0.980 × 0.280 × 0.320 = 8.8`, computed from the feature table) and scroll briefly to the **inline SVG Neighbour mini-map** (`OA0169: 0.0 m (same pin)` inside the `50 m radius` ring — no map library, no continuous GPS tracking). Point to: owner (`Arun Babu`, display only), tap-to-call `6377991158`, credit terms `15 credit days` (**no fake "amount owed"** because there is no receivables data), 6-month bar chart (`7→30→28→47→35→48` units), and the duplicate warning banner. (Because there is no prior app-saved visit yet, no fake `"Last promise"` card appears — only the old-log remark if present, labelled `"from old log (not verified)"`.)
+  1. Tap the **`OA0812`** card → **Outlet Brief** opens in the right pane (bottom sheet on phone). Point to the **Talk track (`Say / Ask / Offer`)** card, expand **`Why this rank?`** (`0.980 × 0.280 × 0.320 = 8.8`), and scroll briefly to the **inline SVG Neighbour mini-map** (`OA0169: 0.0 m (same pin)` cleanly separated from `OA0812 (this outlet)` — no map library, no continuous GPS tracking). Point to: owner (`Arun Babu`, display only), tap-to-call `6377991158`, credit terms `15 credit days` (**no fake "amount owed"** because there is no receivables data), 6-month bar chart (`7→30→28→47→35→48` units), and the duplicate warning banner.
   2. In DevTools → Sensors, make sure Location is set to `9.886453, 78.094188` (`0 m` from the pin!).
   3. Tap **`Start Check-In`**. Notice the **`Draft saved`** indicator next to the live timer.
   4. Point at the amber banner: **`Check-in: Location ambiguous`** — *"Shares pin or sits within 50 m of another listing."* Even standing **0 m** on the pin, GPS **cannot** prove which listing you're in, so it refuses to fake a green pass.
   5. Point out the 2 buttons use **outlet name and code** (`Meenakshi Traders - Branch (OA0812)` vs `Meenakshi Traders (OA0169)`), **not** owner name — because only **199** unique owner names exist across **820** outlets (`Ravi Krishnan` is on 6 outlets in 4 towns).
   6. Tap **`Meenakshi Traders - Branch (OA0812)`**, answer item 1 (`All good`), pick a concrete item 3 promise (e.g. `Share EMI / scheme poster` + note `WhatsApp PDF`), enter item 5 (`5 units`), then tap **`Save Visit`**.
-  7. Show **Visit Saved** (toast + vibration where supported): **`Saved under record: OA0812`**, **`Confirmed at counter: OA0812 — Meenakshi Traders - Branch (BDM-declared)`**, `Check-in: location_ambiguous`, **computed duration** (never typed), and the live-updating **Day Tally strip + progress ring** on the left Beat pane (`Done`, `Attempts`, `Collected`, `Order units`, noting it uses this device's date).
+  7. Show **Visit Saved** (toast + vibration where supported): **`Saved under record: OA0812`**, **`Confirmed at counter: OA0812 — Meenakshi Traders - Branch (BDM-declared)`**, `Check-in: location_ambiguous`, **computed duration** (never typed), local **`Send WhatsApp Recap`** (`wa.me` button — valid phone only, no data sent by the app), **`Nearby next`** unvisited outlets within `1,500 m` (stored coordinates only), and the live-updating **Day Tally strip + progress ring** on the left Beat pane.
   8. Tap **`OA0812`** again in the left pane to reopen the brief: show the new **`Last promise: Share EMI / scheme poster — WhatsApp PDF, saved <today>`** banner at the top with **`Done` / `Partly` / `Not yet` / `N/A`** chips (also editable inside existing item 3 during check-in — still strictly 5 items).
-  9. Optional quick flash (5s): open **`/live`** (`Live Board`, read-only, no login, single-process SSE with 5s polling fallback) showing the saved row live, and **`/analytics`** (inline SVG scatter `r = -0.0227, rho = 0.0315`, scrollable `bdm_quality` table labelled `"old log (not verified)"`, and app-saved promise/check-in mix).
+  9. Optional quick flash (5s): open **`/live`** (`Live Board`, read-only, no login; try **`Start DEMO replay`** for clearly labelled in-memory sample events excluded from DB/analytics) and **`/analytics`** (4 tabs: `Overview`, `Outlets`, `BDMs`, `Quality`, dark-theme toggle, global URL-hash filters, `"Table view"` toggles, and `Export CSV`).
 
 ---
 

@@ -213,6 +213,25 @@
 - **How it was caught:** Visually inspecting `qa_v12_screenshots/1280x800_03_live_board.png` (`Verified: 0`).
 - **Fix:** Added `Browser.grantPermissions(["geolocation"])` on the `phone` tab; screenshot now shows all three states (`verified: 1`, `location_ambiguous: 1`, `unverifiable: 1`).
 
+---
+
+## 2026-12-19 — v1.3 Design System, Analytics 2.0, BDM Features & DEMO Replay
+
+### 37. HTTP/1.1 6-connection SSE exhaustion across unclosed tabs in `qa_v13.py`
+- **What happened:** On the first run of `scripts/qa_v13.py`, `360x640_light` and `360x640_dark` passed, then `768x1024_light` hung loading `/api/bdms/BDM002/beat` because earlier tabs kept open `EventSource("/api/events")` connections without closing the tab (`/json/close/{tid}`), exhausting Chromium's HTTP/1.1 per-origin connection limit.
+- **How it was caught:** Timeout inside `scripts/qa_v13.py` showing `Select an outlet from the beat list` while `loadBeat()` waited on `fetch()`.
+- **Fix:** Commit `17f2088` added `beforeunload` `EventSource.close()` cleanup in `app/static/app.js` and `app/static/live.js`, and `close_tab()` in `scripts/qa_v13.py`. All 8/8 viewport × theme runs then passed (`0` overflows, `0` console errors).
+
+### 38. Legacy `qa_v12.py` expected 820 scatter circles on default `/analytics` tab
+- **What happened:** Re-running `scripts/qa_v12.py` passed the two-window live SSE test (`rows=3`) but timed out on `/analytics` waiting for `.svg-chart circle === 820`, because Analytics 2.0 moved the scatter chart onto the **`Outlets`** tab (`data-tab="outlets"`).
+- **How it was caught:** Re-running `scripts/qa_v12.py` regression suite after `v1.3`.
+- **Fix:** Updated `scripts/qa_v12.py` to click `[data-tab="outlets"]` before asserting 820 scatter dots.
+
+### 39. `"Manager dashboard"` wording contradiction in `README.md`
+- **What happened:** `README.md` still listed `"Manager dashboard"` under *"What I left out"* even after read-only, no-login `/live` and `/analytics` coaching pages shipped in `v1.2`/`v1.3`.
+- **How it was caught:** `v1.3` UI audit & corrections checklist.
+- **Fix:** Reworded the left-out row to `"Authenticated manager workflow / surveillance suite"` and noted plainly that `/live` and `/analytics` are read-only, have no login, and exist for coaching context.
+
 
 
 
