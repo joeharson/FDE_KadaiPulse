@@ -201,7 +201,7 @@ async def main():
             srv = start_server(db_file)
             wait_http(f"{BASE}/api/health")
             await cdp.eval("document.getElementById('btn-save-visit').click()")
-            await cdp.wait_for("document.body.textContent.includes('Saved to server')")
+            await cdp.wait_for("document.querySelector('.kp-receipt') && document.body.textContent.includes('Visit saved')")
             conn = sqlite3.connect(str(db_file))
             cnt80 = conn.execute("SELECT COUNT(*) FROM new_visits WHERE outlet_code='OA0080'").fetchone()[0]
             conn.close()

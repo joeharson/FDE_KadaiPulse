@@ -234,7 +234,7 @@ async def main():
 
                 # 4. Save visit (online for 360/768/1024/1280, offline banner shot separately)
                 await cdp.eval("document.getElementById('btn-save-visit').click()")
-                await cdp.wait_for("document.body.textContent.includes('Saved under record:')")
+                await cdp.wait_for("document.querySelector('.kp-receipt') && document.body.textContent.includes('BDM-declared')")
                 shots.append(await cdp.shot(f"{tag}_04_saved"))
 
                 # 5. Offline banner with queued visit count (on already-loaded page — no service worker!)

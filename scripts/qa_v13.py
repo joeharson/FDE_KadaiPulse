@@ -247,7 +247,7 @@ async def main():
                 await cdp.eval("(()=>{const i=document.getElementById('beat-search');i.value='OA0812';i.dispatchEvent(new Event('input',{bubbles:true}));})()")
                 await cdp.wait_for("document.querySelector('[data-outlet=\"OA0812\"]')")
                 await cdp.eval("document.querySelector('[data-outlet=\"OA0812\"]').click()")
-                await cdp.wait_for("document.querySelector('.talk-track') && document.querySelector('.minimap-svg')")
+                await cdp.wait_for("document.querySelector('.kp-tt-sec') && document.querySelector('.minimap-svg')")
                 shots.append(await cdp.shot(f"{tk}_02_brief_talktrack"))
                 if w == 1024 and theme == "light":
                     await cdp.eval("document.querySelector('.minimap-wrap').scrollIntoView({block:'center'})")

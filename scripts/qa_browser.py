@@ -193,7 +193,7 @@ async def run_qa() -> dict:
 
             # 3. Empty search state
             await search_outlet("ZZZZNONEXISTENT")
-            await cdp.wait_for("document.body.textContent.includes('No outlets matched')")
+            await cdp.wait_for("document.body.textContent.includes('No outlets match')")
             await snap("03_empty_search")
 
             # 4. V00002 / OA0662 Brief
@@ -409,7 +409,7 @@ async def run_qa() -> dict:
             await cdp.wait_for("document.querySelector('[data-outlet]')")
             await cdp.eval("""(() => {
                 const card = document.querySelector('[data-outlet]');
-                card.querySelector('.outlet-title').textContent = '#1 · Sri Venkatachalapathy Super Mega Mobile World Communications Pvt Ltd - Main Counter';
+                card.querySelector('.kp-br-name').textContent = '#1 · Sri Venkatachalapathy Super Mega Mobile World Communications Pvt Ltd - Main Counter';
             })()""")
             await snap("19_long_names_stress")
 

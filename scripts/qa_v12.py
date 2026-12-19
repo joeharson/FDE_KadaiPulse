@@ -237,7 +237,7 @@ async def main():
         await set_vp(board, 1280, 800, 1, False)
         await set_vp(phone, 360, 640, 2, True)
         await phone.call("Browser.grantPermissions", {"permissions": ["geolocation"], "origin": BASE})
-        await board.wait_for("document.getElementById('stream-badge').innerText.includes('Live connected')")
+        await board.wait_for("document.getElementById('stream-badge') && document.getElementById('stream-badge').innerText.includes('Live updates on')")
         await board.wait_for("document.body.innerText.includes('No visits saved yet today')")
         empty_ok = await board.eval("document.body.innerText.includes('No visits saved yet today')")
 
@@ -279,7 +279,7 @@ async def main():
             await cdp.wait_for("document.querySelectorAll('[data-bdm]').length === 12")
             await cdp.eval("document.querySelector('[data-bdm=\"BDM002\"]').click()")
             await cdp.wait_for("document.querySelectorAll('[data-outlet]').length >= 7")
-            await cdp.wait_for("document.getElementById('beat-stream-status') && document.getElementById('beat-stream-status').innerText.includes('Live connected')")
+            await cdp.wait_for("document.getElementById('beat-stream-status') && document.getElementById('beat-stream-status').innerText.includes('Live updates on')")
             shots.append(await cdp.shot(f"{key}_01_beat"))
             if w in (360, 1024):
                 report["small_targets"][f"{key}_beat"] = await cdp.small_targets()
@@ -292,8 +292,8 @@ async def main():
             })()""")
             await cdp.wait_for("document.querySelector('[data-outlet=\"OA0812\"]')")
             await cdp.eval("document.querySelector('[data-outlet=\"OA0812\"]').click()")
-            await cdp.wait_for("document.querySelector('.minimap-svg') && document.querySelector('.rank-details')")
-            await cdp.eval("document.querySelector('.rank-details').open = true")
+            await cdp.wait_for("document.querySelector('.minimap-svg') && document.querySelector('.kp-details')")
+            await cdp.eval("document.querySelectorAll('.kp-details').forEach(d => d.open = true)")
             shots.append(await cdp.shot(f"{key}_02_brief_map_rank"))
             if w == 1024:
                 await cdp.eval("document.querySelector('.minimap-wrap').scrollIntoView({block:'center'})")
@@ -304,7 +304,7 @@ async def main():
             # 03_live_board (with 3 live visits)
             await cdp.call("Page.navigate", {"url": f"{BASE}/live"})
             await cdp.wait_for("document.querySelectorAll('.live-row').length === 3")
-            await cdp.wait_for("document.getElementById('stream-badge').innerText.includes('Live connected')")
+            await cdp.wait_for("document.getElementById('stream-badge') && document.getElementById('stream-badge').innerText.includes('Live updates on')")
             shots.append(await cdp.shot(f"{key}_03_live_board"))
             if w in (360, 1024):
                 report["small_targets"][f"{key}_live"] = await cdp.small_targets()

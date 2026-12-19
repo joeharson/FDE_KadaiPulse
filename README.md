@@ -1,6 +1,6 @@
 # The Counter Conversation
 
-A responsive mobile-first web app (**v1.3**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, what follow-ups are due, and what to say** — then captures a quick, honest check-in, offers a local WhatsApp recap & nearby next stops, streams live updates to a read-only Live Board, and powers a read-only inline SVG Insights console.
+A responsive mobile-first web app (**v1.4 — KadaiPulse**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, what follow-ups are due, and what to say** — then captures a quick, honest check-in, offers a local WhatsApp recap & nearby next stops, streams live updates to a read-only Live Board, and powers a read-only inline SVG Insights console.
 
 ---
 
@@ -15,7 +15,7 @@ python run.py
 `run.py` automatically installs missing dependencies from `requirements.txt`, cleans `data/raw/` into `data/clean/` if missing, computes outlet scores if missing, seeds `data/app.db`, and starts the server.
 
 - **Open in browser:**
-  - `http://127.0.0.1:8000` — **BDM Counter App** (`Start here` tour, phone bottom tab bar + outlet detail bottom sheet `<600 px`; side nav + two-pane `>=600 px`; light default + optional dark theme toggle; `manifest.json` + `icon.svg`, no service worker).
+  - `http://127.0.0.1:8000` — **BDM Counter App** (Welcome screen with `"Open BDM002's beat"` and live data points; phone `<=599 px` bottom icon tabs + full-screen brief sheet; tablet portrait `600–899 px` bottom tabs + right brief drawer; `>=900 px` header tabs + two-pane layout; `>=1800 px` brief splits into main + side columns; Sand/Ink/Silver/Mist light + dark theme via `app/static/tokens.css`; `manifest.json` + `icon.svg`, no service worker).
   - `http://127.0.0.1:8000/live` — **Live Board** (**read-only, no login**; device-date visits over single-process SSE with 5s polling fallback + in-memory **DEMO replay**).
   - `http://127.0.0.1:8000/analytics` — **Analytics 2.0 / Insights** (**read-only, no login**; inline SVG tabs: `Overview`, `Outlets`, `BDMs`, `Quality`, URL-hash global filters, `"Table view"` toggles, CSV export, coaching context).
 - **Optional flags:**
@@ -34,16 +34,14 @@ python run.py
 
 ## Tested
 
-- **Automated tests (`pytest -q`):** **38 passed, 0 failed** on **Python 3.12.4** (`8.18s`) and **Python 3.11.9** (`9.46s`) — covers all 34 `v1.0–v1.2` tests plus 4 `v1.3` tests (design-system manifest/dark/no-SW/no-CDN, Analytics 2.0 invariants `Rs 200.04 Cr` / `457→279` / `70.1%` / `49.8%` vs `49.7%` / correlations / filters / CSV export, BDM `follow_ups_due` / `talk_track` / `nearby_next` / `wa.me` recap, in-memory `DEMO replay` leaving SQLite untouched). *(2 harmless Starlette deprecation warnings.)*
-- **v1.3 light + dark multi-viewport QA (`scripts/qa_v13.py`):** **8/8 combinations passed (`0` failed)** across `360×640`, `768×1024`, `1024×768`, and `1280×800` in **both light & dark themes** (**69 PNG screenshots** in `qa_v13_screenshots/`): **`0` horizontal overflows, `0` console errors, `0` uncaught exceptions, `0` tap targets `<48px`**. Covers `Start here`, beat + `Follow-ups due`, `OA0812` brief + `Talk track` + unclipped fixed mini-map, saved screen + WhatsApp recap + `Nearby next`, Live Board + `DEMO replay`, and all 4 Analytics 2.0 tabs.
-- **Accessibility contrast check (WCAG 2.1 formula against exact CSS tokens in `app/static/styles.css`):** **Light `16/16 PASS` (lowest `6.49:1`) · Dark `16/16 PASS` (lowest `5.17:1`)**.
-- **Regression QA:** `scripts/qa_browser.py` **36/36 passed** · `scripts/qa_v11.py` **4/4 viewports passed (`0` small tap targets)** · `scripts/release_audit_browser.py` **10/10 passed** · `scripts/qa_v12.py` **two-window live SSE passed** (Outlets tab selector updated for `v1.3`).
-- **Fresh-export startup timing on `v1.3` (`data/clean/` and `data/app.db` deleted so everything rebuilt from `data/raw/`):**
-  - Export extract (`git archive HEAD`): `0.25s`
-  - Virtualenv creation (`--system-site-packages`): `11.59s`
-  - `run.py --port 8053 --skip-install` → `/api/health` `200`: **`3.13s`** (`total_beat_value_6m: 2000369000`, `ranking_entries: 799`)
-  - **Total:** **`14.97s`**
-  - *Note plainly:* This sandbox has no internet access for live PyPI install, and `v1.3` has not yet been pushed to GitHub for a remote `git clone`. Therefore this timing used **`git archive` + `--system-site-packages` + `--skip-install`**; remote fresh-clone + network `pip install` is **NOT RUN** on `v1.3`.
+- **Automated tests (`pytest -q`):** **40 passed, 0 failed** on **Python 3.12.4** (`5.29s`) and **Python 3.11.9** (`5.38s`) — covers all 38 `v1.0–v1.3` tests plus 2 `v1.4` tests (`tests/test_v14.py`: zero terracotta hexes, `tokens.css` linked, `manifest.json` `#4D4A42`/`#F5F5F5`, 799-row ranking SHA-256 unchanged `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`, `OA0758` display-only rebound wording, `total_beat_value_6m == 2000369000`, and Analytics invariants unchanged). *(2 harmless Starlette deprecation warnings on Python 3.12.)*
+- **v1.4 light + dark 7-viewport QA & rendered-DOM contrast audit (`scripts/qa_v14_final.py`):** **154/154 views passed** across `360×640`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1920×1080`, and `2560×1440` in **both light & dark themes** (**154 PNG screenshots** in `qa_v14_screenshots/`):
+  - **`0` horizontal overflows**, **`0` console errors**, **`0` uncaught exceptions**, **`0` touch tap targets `<48px`** (`360`, `390`, `768`), **`0` rendered-DOM contrast failures** (`<4.5:1` normal / `<3.0:1` large) across every visible text node on all 154 views!
+  - **Scrollbars:** max `1` per view; zero document scrollbars on two-pane beat/brief/check-in/saved views (`1024–2560 px`).
+  - **Token contrast ratios (`docs/DESIGN.md`):** Light **14/14 PASS** (min `5.69:1`) · Dark **14/14 PASS** (min `7.00:1`). Hard rules verified (`#D4B37D` on mist `1.83:1` forbidden, `#C0C0C0` on mist `1.67:1` forbidden, `#2B2924` on `#D4B37D` `7.29:1` allowed, `#E3C99A` on `#4D4A42` `5.51:1` allowed).
+  - **`OA0758` rebound check:** displays `"Rebounded to Rs 16.1L in 2026-07 after Rs 1.3L in 2026-06 — what changed?"` with zero `"Steady partner"` or `"+1150%"`.
+- **Legacy regression QA (updated only changed selectors/copy):** `scripts/qa_browser.py` **36/36 passed** · `scripts/qa_v11.py` **4/4 passed** · `scripts/qa_v12.py` **5/5 passed** · `scripts/qa_v13.py` **8/8 passed** · `scripts/release_audit_browser.py` **10/10 passed** (all `console_errors=0, exceptions=0`).
+- **Fresh-export startup timing:** Sandbox has no internet access for live PyPI install or remote `git clone` of unmerged branch `v1.4`; prior `v1.3` `git archive` + `--system-site-packages` + `--skip-install` timing was `14.97s` (`run.py` → `/api/health` `3.13s`). Remote fresh-clone + network `pip install` is **NOT RUN** on `v1.4`.
   - **Fresh-clone timing on a clean machine (fill in after your own test):** `___ seconds`
 - **Docker:** **Not tested** (Docker is not installed in the test environment).
 
@@ -161,6 +159,6 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Key Docs & Repo Map
 
-- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + Analytics 2.0 + responsive light/dark HTML/CSS/JS (`/`, `/live`, `/analytics`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 38 pytest checks
-- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/`, `qa_v12_screenshots/`, `qa_v13_screenshots/` — multi-viewport QA screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
-- `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
+- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + Analytics + KadaiPulse Sand/Ink/Silver/Mist HTML/CSS/JS (`/`, `/live`, `/analytics`, `tokens.css`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 40 pytest checks
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/`, `qa_v12_screenshots/`, `qa_v13_screenshots/`, `qa_v14_screenshots/` — multi-viewport QA screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
+- `docs/DESIGN.md` · `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`

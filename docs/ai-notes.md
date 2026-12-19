@@ -232,6 +232,45 @@
 - **How it was caught:** `v1.3` UI audit & corrections checklist.
 - **Fix:** Reworded the left-out row to `"Authenticated manager workflow / surveillance suite"` and noted plainly that `/live` and `/analytics` are read-only, have no login, and exist for coaching context.
 
+---
+
+## 2026-12-19 — v1.4 Sand / Ink / Silver / Mist Visual & UX Pass
+
+### 40. Bulk `#ffffff` → `var(--surface)` broke dark/accent button contrast
+- **What happened:** During the `v1.4` token pass, replacing hardcoded `#ffffff` with `var(--surface)` turned button text on dark/sand fills (`.btn-call`, `.chip.active`, `.icon-btn`) into `--surface` (`#2A2722` in dark mode).
+- **How it was caught:** Post-replace `Select-String` scan of `app/static/styles.css`.
+- **Fix:** Mapped those 7 lines explicitly to semantic ink tokens (`--primary-ink`, `--topbar-ink`, `--score-ink`, or `--ink`) in commit `69437fc`.
+
+### 41. Duplicate CSS blocks from multi-match `edit_file`
+- **What happened:** An `edit_file` targeting `@media (prefers-reduced-motion: reduce)` matched 3 occurrences in `styles.css` and inserted duplicate `.kp-welcome*` and `.kp-beat-summary*` blocks.
+- **How it was caught:** Inspecting `git diff` immediately after the edit.
+- **Fix:** Deduplicated via Python so `styles.css` retains a single definition of each block.
+
+### 42. PowerShell 5.1 quoting mangled inline `python -c` commands
+- **What happened:** Nested double quotes inside `python -c "..."` failed with `SyntaxError` under Windows PowerShell 5.1.
+- **How it was caught:** Command exit code `1`.
+- **Fix:** Used dedicated `.py` scripts, `edit_file`, or `Select-String` instead of deeply quoted inline Python.
+
+### 43. `OA0758` showed `"Volatile"`, `"Steady partner"`, and `"+1150%"` together
+- **What happened:** Raw data for `OA0758` (Prime Mobile, Madurai) jumped from June `Rs 1,29,000` (1 unit) to July `Rs 16,12,000` (`+1149.6%`). The CSV `counter_reason` labelled it `"Steady partner"` alongside the `"Volatile"` tag.
+- **How it was caught:** User visual review + raw CSV inspection.
+- **Fix:** Display-only override in `app/main.py` (`_build_talk_track`) and `app/static/app.js` (`isReboundOutlet` / `formatCounterReason`, commit `8058431`) showing `"Rebounded to Rs 16.1L in 2026-07 after Rs 1.3L in 2026-06 — what changed?"`. Ranking CSV, scores, and ranks stayed untouched (799-row SHA-256 unchanged: `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`).
+
+### 44. Residual old hexes and jargon in `app.js` and `analytics.js`
+- **What happened:** `app.js` still had hardcoded blue/amber/white hexes in the inline mini-map (`#d97706`, `#2563eb`, `#ffffff`) and billing sparkline (`#1d4ed8`, `#60a5fa`, `#cbd5e1`, `#0f172a`, `#334155`), plus `"Polling every 5s (no SSE)"`. `analytics.js` still had `"terracotta-highlighted"` copy and `#a89f92`/`#6b6156` dots/cells.
+- **How it was caught:** Repo-wide hex and jargon `Select-String` scan before final commit (`759d772`).
+- **Fix:** Replaced all of them with CSS variables (`--chart-1..4`, `--primary`, `--ochre`, `--muted`, `--hairline`, `--surface-alt`) and plain labels (`"sand-highlighted"`, `"Refreshing every 5s (auto-backup)"`).
+
+### 45. QA script false negatives caught before trusting results
+- **What happened:** In `scripts/qa_v14_final.py`, (a) clearing `localStorage` *after* navigating to `/` let `"Last used"` render on `360x640_dark`; (b) `app.main:app` with env var hung instead of `create_app()`; (c) theme key was `kp_theme` instead of `cc_theme`; (d) hash-only `Page.navigate("/analytics#tab=bdms")` stayed on the `Overview` tab; and (e) clicking `[data-confirm]` and `#btn-save-visit` synchronously skipped a short DOM update.
+- **How it was caught:** Self-assertions (`assert "Last used" not in w_txt`) and visually opening `1366x768_light_analytics_bdms.png` with `read_file`.
+- **Fix:** Fixed all 5 in `scripts/qa_v14_final.py` and re-ran the full 154-view sweep with DOM tab markers asserted; visually re-verified `outlets`, `bdms`, and `quality` screenshots.
+
+### 46. Dark-mode chart adjacent pair luminance closeness
+- **What happened:** Computing WCAG contrast between adjacent stacked-bar tones showed dark-mode `--chart-1` (`#C0C0C0`, General Trade) vs `--chart-2` (`#D4B37D`, Mobile Specialist) is **`1.09:1`** (light-mode `MS #D4B37D` vs `MY #8C887D` is `1.78:1`, `MY` vs `PR #C0C0C0` is `1.95:1`).
+- **How it was caught:** Running the explicit Python chart-pair contrast script on `tokens.css`.
+- **Fix:** Documented honestly in the report; stacked bars use a **2px gap**, visible legend, and hover/focus tooltips so segments are never distinguished by hue alone.
+
 
 
 
