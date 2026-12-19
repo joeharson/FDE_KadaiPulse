@@ -6,7 +6,7 @@ A mobile-first web app for Tamil Nadu iPhone field sales reps (BDMs). Before a r
 
 ## How to Run
 
-**Requirements:** Python 3.12+ (uses only `fastapi`, `uvicorn`, `pydantic`, plus `pytest` and `httpx` for tests — no Node.js, no database server, no API keys).
+**Requirements:** Python 3.10+ (tested on Python 3.12.4; syntax checked on Python 3.11.9). Uses only pinned runtime/test packages in `requirements.txt` (`fastapi`, `uvicorn`, `pydantic`, `pytest`, `httpx`) — no Node.js, no database server, no API keys.
 
 ```bash
 python run.py
@@ -133,6 +133,10 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 - **Docker untested:** Docker is not installed on the build machine.
 - **Only 6 months of billing (`2026-02..07`)** and **no order-level or receivables data.**
 - **Untrusted legacy visit history (`2026-05..07`):** uniform-looking durations, `:00` exact check-in spikes (up to `14.3%` for `BDM007`), **260** off-territory burst rows, and **223** extra same-day duplicate rows.
+- **Changing `--as-of-date` on an already-built folder:** pass `--force-rebuild` as well, otherwise `run.py` reuses the existing `data/clean/outlet_priority_ranking.csv`.
+- **Corrupt browser storage (`cc_outbox_visits` set to a non-array JSON object):** reloading still renders the app safely, though queueing a new offline visit requires clearing site storage.
+- **Optional analysis/QA scripts (`scripts/temporal_backtest.py`, `scripts/qa_browser.py`, `scripts/release_audit_browser.py`):** import `numpy`, `scikit-learn`, and `websockets`, which are intentionally omitted from `requirements.txt` because the web app and `pytest` do not need them.
+- **Startup error messages for port-in-use / unwritable DB path:** exit with standard uvicorn `Errno 10048` / Python `OSError` messages rather than custom wrappers.
 
 ---
 

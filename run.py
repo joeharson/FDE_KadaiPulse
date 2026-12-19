@@ -15,6 +15,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+MIN_PYTHON = (3, 10)
+if sys.version_info < MIN_PYTHON:
+    sys.stderr.write(
+        "[run.py] Python %d.%d+ is required, but you are running Python %d.%d.%d.\n"
+        % (MIN_PYTHON[0], MIN_PYTHON[1], sys.version_info[0], sys.version_info[1], sys.version_info[2])
+    )
+    sys.exit(1)
+
 ROOT = Path(__file__).resolve().parent
 RAW_DIR = ROOT / "data" / "raw"
 CLEAN_DIR = ROOT / "data" / "clean"
