@@ -1,0 +1,17 @@
+{
+  "name": "KadaiPulse",
+  "short_name": "KadaiPulse",
+  "description": "The Counter Conversation — field beat tool for Tamil Nadu iPhone BDMs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F5F5",
+  "theme_color": "#4D4A42",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -118,11 +118,23 @@ CREATE TABLE IF NOT EXISTS new_visits (
     collected_amount_rs INTEGER,
     next_order_units INTEGER,
     next_order_tier TEXT,
+    last_promise_text TEXT DEFAULT '',
+    last_promise_status TEXT DEFAULT '',
     saved_offline INTEGER NOT NULL DEFAULT 0,
     as_of_date_context TEXT,
     created_at TEXT NOT NULL
 );
 """
+
+
+def ensure_migrations(conn: sqlite3.Connection) -> None:
+    """Idempotent schema migrations for existing pre-v1.1 app.db files."""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(new_visits)").fetchall()}
+    with conn:
+        if "last_promise_text" not in cols:
+            conn.execute("ALTER TABLE new_visits ADD COLUMN last_promise_text TEXT DEFAULT ''")
+        if "last_promise_status" not in cols:
+            conn.execute("ALTER TABLE new_visits ADD COLUMN last_promise_status TEXT DEFAULT ''")
 
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
@@ -157,6 +169,7 @@ def seed_db(
     conn = get_conn(db_path)
     try:
         conn.executescript(SCHEMA_SQL)
+        ensure_migrations(conn)
         existing = conn.execute("SELECT COUNT(*) FROM outlets").fetchone()[0]
         if existing > 0 and not force_reseed:
             return {"seeded": False, "outlets": existing, "as_of_date": as_of_date}

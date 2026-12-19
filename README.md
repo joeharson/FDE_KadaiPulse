@@ -1,6 +1,6 @@
 # The Counter Conversation
 
-A mobile-first web app for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, and what happened last time** — then captures a quick, honest check-in and a 5-item checklist specific to that shop type.
+A responsive mobile-first web app (**v1.4 — KadaiPulse**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, what follow-ups are due, and what to say** — then captures a quick, honest check-in, offers a local WhatsApp recap & nearby next stops, streams live updates to a read-only Live Board, and powers a read-only inline SVG Insights console.
 
 ---
 
@@ -14,7 +14,10 @@ python run.py
 
 `run.py` automatically installs missing dependencies from `requirements.txt`, cleans `data/raw/` into `data/clean/` if missing, computes outlet scores if missing, seeds `data/app.db`, and starts the server.
 
-- **Open in browser:** `http://127.0.0.1:8000` (use a narrow mobile viewport such as `360×640` or `360×800`).
+- **Open in browser:**
+  - `http://127.0.0.1:8000` — **BDM Counter App** (Welcome screen with `"Open BDM002's beat"` and live data points; phone `<=599 px` bottom icon tabs + full-screen brief sheet; tablet portrait `600–899 px` bottom tabs + right brief drawer; `>=900 px` header tabs + two-pane layout; `>=1800 px` brief splits into main + side columns; Sand/Ink/Silver/Mist light + dark theme via `app/static/tokens.css`; `manifest.json` + `icon.svg`, no service worker).
+  - `http://127.0.0.1:8000/live` — **Live Board** (**read-only, no login**; device-date visits over single-process SSE with 5s polling fallback + in-memory **DEMO replay**).
+  - `http://127.0.0.1:8000/analytics` — **Analytics 2.0 / Insights** (**read-only, no login**; inline SVG tabs: `Overview`, `Outlets`, `BDMs`, `Quality`, URL-hash global filters, `"Table view"` toggles, CSV export, coaching context).
 - **Optional flags:**
   - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — automatically rebuilds feature scores and re-seeds reference tables whenever the date changes (preserves `new_visits`); shown in the top-right header badge.
   - `--port 8000` (also via `PORT` env var)
@@ -31,14 +34,14 @@ python run.py
 
 ## Tested
 
-- **Automated tests (`pytest -v`):** **19 passed, 0 failed** in `4.05s` (data cleaning rules, scoring & total beat value == `Rs 2,000,369,000`, all 44 `location_ambiguous` outlets, GPS thresholds, FastAPI endpoints, idempotency, `Revisit`, `BDM-declared`, and regression guards for all 7 Phase 5 defects). *(2 harmless Starlette `httpx` deprecation warnings.)*
-- **Mobile browser QA (`scripts/qa_browser.py`):** **36 passed, 0 failed**, `0` console errors, `0` uncaught exceptions, `0` horizontal overflows (`scrollWidth == 360`) across **18 PNG screenshots** in `qa_screenshots/` using headless `chromium-1148` at **360×640** (`deviceScaleFactor=2`). Covers `V00002`/`OA0662`, `OA0011` (no phone), `OA0006` (no GPS), `OA0329`/`OA0801` (no-GPS duplicate), `OA0812`/`OA0169` (`0.0 m` pair), `OA0280`/`OA0620` (Erode `45.3 m`), `OA0815`/`OA0234` (both-billed folded pair), GPS denied, accuracy `>100 m` (`±145 m`), distance `>250 m` (`~445 m`), reload mid-checklist draft restore, offline save + reconnect sync (`1` row), double-tap Save (`1` row), 78-char title stress, and `AS_OF_DATE=2026-06-30` override. Full list in `QA-LOG.md`.
-- **Fresh-run startup timing (with `data/clean/` deleted so everything rebuilt from `data/raw/`):**
-  - Export extract (`git archive HEAD`): `0.33s`
-  - Virtualenv creation (`--system-site-packages`): `12.08s`
-  - `run.py --skip-install` (clean + score + seed + start server) → `/api/health` `200`: **`2.27s`**
-  - **Total:** **`14.69s`**
-  - *Note plainly:* Local `git clone .` hit a Windows sandbox `msys-2.0.dll` error (`0xC0000022`) and the sandbox has no internet access, so this run used **`git archive` + `--system-site-packages` + `--skip-install`**.
+- **Automated tests (`pytest -q`):** **40 passed, 0 failed** on **Python 3.12.4** (`5.29s`) and **Python 3.11.9** (`5.38s`) — covers all 38 `v1.0–v1.3` tests plus 2 `v1.4` tests (`tests/test_v14.py`: zero terracotta hexes, `tokens.css` linked, `manifest.json` `#4D4A42`/`#F5F5F5`, 799-row ranking SHA-256 unchanged `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`, `OA0758` display-only rebound wording, `total_beat_value_6m == 2000369000`, and Analytics invariants unchanged). *(2 harmless Starlette deprecation warnings on Python 3.12.)*
+- **v1.4 light + dark 7-viewport QA & rendered-DOM contrast audit (`scripts/qa_v14_final.py`):** **154/154 views passed** across `360×640`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1920×1080`, and `2560×1440` in **both light & dark themes** (**154 PNG screenshots** in `qa_v14_screenshots/`):
+  - **`0` horizontal overflows**, **`0` console errors**, **`0` uncaught exceptions**, **`0` touch tap targets `<48px`** (`360`, `390`, `768`), **`0` rendered-DOM contrast failures** (`<4.5:1` normal / `<3.0:1` large) across every visible text node on all 154 views!
+  - **Scrollbars:** max `1` per view; zero document scrollbars on two-pane beat/brief/check-in/saved views (`1024–2560 px`).
+  - **Token contrast ratios (`docs/DESIGN.md`):** Light **14/14 PASS** (min `5.69:1`) · Dark **14/14 PASS** (min `7.00:1`). Hard rules verified (`#D4B37D` on mist `1.83:1` forbidden, `#C0C0C0` on mist `1.67:1` forbidden, `#2B2924` on `#D4B37D` `7.29:1` allowed, `#E3C99A` on `#4D4A42` `5.51:1` allowed).
+  - **`OA0758` rebound check:** displays `"Rebounded to Rs 16.1L in 2026-07 after Rs 1.3L in 2026-06 — what changed?"` with zero `"Steady partner"` or `"+1150%"`.
+- **Legacy regression QA (updated only changed selectors/copy):** `scripts/qa_browser.py` **36/36 passed** · `scripts/qa_v11.py` **4/4 passed** · `scripts/qa_v12.py` **5/5 passed** · `scripts/qa_v13.py` **8/8 passed** · `scripts/release_audit_browser.py` **10/10 passed** (all `console_errors=0, exceptions=0`).
+- **Fresh-export startup timing:** Sandbox has no internet access for live PyPI install or remote `git clone` of unmerged branch `v1.4`; prior `v1.3` `git archive` + `--system-site-packages` + `--skip-install` timing was `14.97s` (`run.py` → `/api/health` `3.13s`). Remote fresh-clone + network `pip install` is **NOT RUN** on `v1.4`.
   - **Fresh-clone timing on a clean machine (fill in after your own test):** `___ seconds`
 - **Docker:** **Not tested** (Docker is not installed in the test environment).
 
@@ -48,7 +51,7 @@ python run.py
 
 **The problem in the business's terms:** Twelve field reps cover ~820 outlets across Tamil Nadu, yet active billing outlets fell **38.9%** from **457** (Feb 2026) to **279** (Jul 2026) while total revenue stayed roughly flat (**Rs 35.27 Cr → Rs 33.27 Cr**; **Rs 200.04 Cr** total over 6 months). Managers don't trust the current visit log — and reps log badly when logging only serves a manager's audit sheet and gives them nothing useful at the counter.
 
-**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) with one plain-language opening line per shop → open the Outlet Brief (owner, tap-to-call, credit terms, 6-month chart, last visit) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** → save with **app-computed duration** (never typed) and tap straight into the next stop.
+**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) plus a **device-date day tally strip** (`Done`, `Attempts`, `Collected`, `Order units`) and one plain-language opening line per shop → open the Outlet Brief (any **carried-forward promise** from your last app-saved visit, owner, tap-to-call, credit terms, 6-month chart, and last old-log remark labelled `"from old log (not verified)"`) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** (promise follow-up chips live inside existing item 3 — still strictly 5 items) → save with **app-computed duration** (never typed) and tap straight into the next stop. On tablets (`600–1023 px`) and desktop (`>=1024 px`), the beat list stays visible beside the brief and checklist (`max-width: 1200 px`).
 
 **Options rejected:**
 - **Manager visit-audit dashboard:** Gives the BDM zero counter value; invites more bad data entry.
@@ -116,7 +119,7 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 | Left out | Why |
 |---|---|
-| **Manager dashboard / visit-quality page** | Build for the BDM first; surveillance screens hurt field adoption. Saved SQLite rows (`new_visits`) are query-ready later. |
+| **Authenticated manager workflow / surveillance suite** | In `v1.2/v1.3` we added **read-only, no-login** `/live` (Live Board) and `/analytics` (Insights coaching views) built strictly on existing cleaned data and saved `new_visits` — with zero extra BDM typing. A full login-gated manager approval/alerting workflow remains intentionally out of scope. |
 | **Auth / passwords / SSO** | Pilot scope for 12 named BDMs; keeps demo friction zero. Must be added before production rollout. |
 | **ML churn model** | Rejected after leak-free backtest (`p_lr` chased tiny shops; `p_lr × value` captured less lost revenue than baseline: `33.1%` vs `36.7%`). |
 | **Receivables / "amount owed"** | No invoice-aging or ledger file exists; never fabricate a balance. App shows credit terms and logs `collected_amount_rs`. |
@@ -128,8 +131,11 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Limitations
 
-- **No authentication:** anyone with the URL can select any BDM.
-- **No service worker:** cold-opening the URL while already offline will not load the app shell.
+- **No authentication:** anyone with the URL can select any BDM or view `/live` and `/analytics`.
+- **Single-process SSE & DEMO replay:** live updates (`/api/events`) and the Live Board's **in-memory DEMO replay** work for **one uvicorn worker only**; DEMO events are never written to SQLite and are excluded from Analytics and the BDM beat tally. Both `/live` and the BDM beat screen automatically fall back to **5-second HTTP polling** when the stream drops.
+- **No continuous location tracking:** GPS is read **once at check-in only** (`getCurrentPosition`), never continuously (`watchPosition` is absent). `Nearby next` uses stored outlet coordinates only (`NEARBY_NEXT_RADIUS_M = 1500.0`).
+- **WhatsApp recap (`wa.me`):** opens WhatsApp locally with pre-filled text only for outlets with a valid 10-digit phone; **no message or data is sent by this app.**
+- **No service worker:** manifest + icon are included for clean installability metadata, but cold-opening the URL while already offline will not load the app shell.
 - **Docker untested:** Docker is not installed on the build machine.
 - **Only 6 months of billing (`2026-02..07`)** and **no order-level or receivables data.**
 - **Untrusted legacy visit history (`2026-05..07`):** uniform-looking durations, `:00` exact check-in spikes (up to `14.3%` for `BDM007`), **260** off-territory burst rows, and **223** extra same-day duplicate rows.
@@ -153,6 +159,6 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Key Docs & Repo Map
 
-- `run.py` — one-command runner · `app/` — FastAPI + SQLite + static 360px frontend · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 19 pytest checks
-- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
-- `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
+- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + Analytics + KadaiPulse Sand/Ink/Silver/Mist HTML/CSS/JS (`/`, `/live`, `/analytics`, `tokens.css`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 40 pytest checks
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/`, `qa_v12_screenshots/`, `qa_v13_screenshots/`, `qa_v14_screenshots/` — multi-viewport QA screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
+- `docs/DESIGN.md` · `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`

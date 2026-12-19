@@ -1,0 +1,56 @@
+{
+  "widths": {
+    "360x640": {
+      "shots": 5,
+      "overflows": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "768x1024": {
+      "shots": 5,
+      "overflows": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1024x768": {
+      "shots": 5,
+      "overflows": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1280x800": {
+      "shots": 5,
+      "overflows": [],
+      "console_errors": [],
+      "exceptions": []
+    }
+  },
+  "small_tap_targets": {
+    "360x640_brief": [],
+    "360x640_visit": [],
+    "1024x768_brief": [],
+    "1024x768_visit": []
+  },
+  "checks": [
+    {
+      "name": "viewport_360x640",
+      "ok": true,
+      "detail": "shots=5, overflows=0, console_errs=0, excs=0"
+    },
+    {
+      "name": "viewport_768x1024",
+      "ok": true,
+      "detail": "shots=5, overflows=0, console_errs=0, excs=0"
+    },
+    {
+      "name": "viewport_1024x768",
+      "ok": true,
+      "detail": "shots=5, overflows=0, console_errs=0, excs=0"
+    },
+    {
+      "name": "viewport_1280x800",
+      "ok": true,
+      "detail": "shots=5, overflows=0, console_errs=0, excs=0"
+    }
+  ]
+}

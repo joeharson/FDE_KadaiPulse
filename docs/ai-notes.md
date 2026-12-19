@@ -160,6 +160,117 @@
 - **How it was caught:** Release audit Section B & Section E risk sweep.
 - **Fix:** Documented plainly under Known Limitations in `README.md` (Medium/Low items, not changed per audit rules).
 
+---
+
+## 2026-12-19 — v1.1 Responsive Shell, Promise Carried Forward, Day Tally & UX Polish
+
+### 28. Duplicate DOM IDs risk in `setPrimaryCta` during responsive split
+- **What happened:** While adding `.detail-inline-cta` for tablet/desktop two-pane mode, rendering the primary button (`id="btn-start-visit"` / `id="btn-save-visit"`) in both `#sticky-footer` and `.detail-inline-cta` would have created duplicate IDs in the DOM.
+- **How it was caught:** Reviewing the two-pane rendering logic before committing Commit 1 (`40dd53d`).
+- **Fix:** Rendered the primary CTA in **one** active slot chosen by `isWide()` (`matchMedia("(min-width: 600px)")`).
+
+### 29. Five stray `[data-promise-status]` listener blocks injected into `app.js`
+- **What happened:** A multi-match edit during Commit 2 (`aa86411`) accidentally pasted `elDetail.querySelectorAll("[data-promise-status]")...` (referencing out-of-scope `draft` and `brief`) before `setPrimaryCta` in **five** functions (`loadBdms`, `loadBeat`, `openBrief`, `renderBrief`, `renderSaved`). They never threw at runtime only because `[data-promise-status]` only exists on the Visit screen.
+- **How it was caught:** Inspecting `app/static/app.js` while fixing the duplicate Back button, and then adding `assert js.count('querySelectorAll("[data-promise-status]")') == 1` in `tests/test_v11.py` — which caught the 3 additional stray copies after the first 2 were removed!
+- **Fix:** Commit `db735c1` removed all 5 stray blocks and kept the regression assertion in `tests/test_v11.py`.
+
+### 30. Duplicate `"Back to Today's Beat"` button on Saved screen when `nextStop` is `null`
+- **What happened:** Searching for `OA0812` leaves 1 item in `beatData.outlets`, so after saving, `findNextOutlet()` returns `null` and `nextBtn` becomes `"Back to Today's Beat"` — while `#btn-back-beat-2` rendered a second `"Back to Today's Beat"` button right above it.
+- **How it was caught:** Visually inspecting `qa_v11_screenshots/1280x800_04_saved.png` and `768x1024_05_offline_banner.png`.
+- **Fix:** Commit `db735c1` gated `#btn-back-beat-2` on `nextStop` being truthy and added a regression test in `tests/test_v11.py`.
+
+### 31. Regression guard and legacy QA selector broke after v1.1 DOM refactor
+- **What happened:** (a) `test_qa_regression_guards` expected the exact string `if (state.view !== "beat"`, which changed to `if (!keepDetail && state.view !== "beat") return;` when keeping the right pane open on desktop save; (b) `scripts/qa_browser.py` line 204 queried `#app`, which was renamed to `#shell` in the two-pane layout.
+- **How it was caught:** Running `pytest` after Commit 1 and re-running `scripts/qa_browser.py` on `v1.1`.
+- **Fix:** Updated the string check in `tests/test_app.py` (Commit 1) and changed `#app` → `#shell` in `scripts/qa_browser.py`; all 36 checks passed.
+
+### 32. Offline banner test in `qa_v11.py` assumed reload worked offline
+- **What happened:** First draft of `scripts/qa_v11.py` called `Page.reload` while emulating offline mode, which fails by design because `v1.1` has no service worker.
+- **How it was caught:** Checking the no-service-worker requirement before running `qa_v11.py`.
+- **Fix:** Tested the offline banner on an already-loaded page by dispatching the browser `offline` event while network emulation was offline.
+
+---
+
+## 2026-12-19 — v1.2 Live Board (SSE), Analytics SVG & BDM Polish
+
+### 33. `test_v12.py` assumed `OA0006` belonged to `BDM006`
+- **What happened:** In `test_beat_filters_progress_and_rank_breakdown`, saving a `shop_closed` visit for `OA0006` under `BDM006` returned `[]` for `BDM006`'s `revisit` filter because `OA0006` actually belongs to `BDM009` (Trichy).
+- **How it was caught:** Running `pytest` on both Python 3.12.4 and 3.11.9 (`33 passed, 1 failed`).
+- **Fix:** Switched the test to `BDM006`'s real no-coordinate outlet `OA0080` (Thanjavur); all 34/34 tests passed on both Python versions.
+
+### 34. `.chip` `"All"` button rendered `44.8×48px` (<48px width target)
+- **What happened:** Setting `min-height: 48px` without `min-width: 48px` left the short `"All"` filter chip 3.2px narrower than the 48px tap-target floor on `/`, `/live`, and `/analytics`.
+- **How it was caught:** DOM tap-target audit inside `scripts/qa_v12.py` and `scripts/qa_v11.py`.
+- **Fix:** Added `min-width: 48px;` on `.chip` in `app/static/styles.css` (`dbafd76`); re-running both QA scripts reported `[]` (zero targets `<48px`).
+
+### 35. Mini-map SVG clipped `0.0 m (same pin)` label by 1 character
+- **What happened:** Visual inspection of `qa_v12_screenshots/1024x768_02b_minimap.png` caught `"OA0169: 0.0 m (same pin"` losing the closing `)` against the right edge of the `280×200` SVG `viewBox`.
+- **How it was caught:** Opening `1024x768_02b_minimap.png` with `read_file`.
+- **Fix:** Widened `renderNeighbourMap()` `viewBox` from `280` to `360` (`max-width: 360px` in CSS, commit `dbafd76`); re-verified unclipped in the new screenshot.
+
+### 36. `qa_v12.py` forgot `Browser.grantPermissions` on the phone tab
+- **What happened:** First run of `scripts/qa_v12.py` saved `OA0662` as `unverifiable` instead of `verified` on the Live Board screenshot because `Emulation.setGeolocationOverride` was called without granting geolocation permission for the `BASE` origin.
+- **How it was caught:** Visually inspecting `qa_v12_screenshots/1280x800_03_live_board.png` (`Verified: 0`).
+- **Fix:** Added `Browser.grantPermissions(["geolocation"])` on the `phone` tab; screenshot now shows all three states (`verified: 1`, `location_ambiguous: 1`, `unverifiable: 1`).
+
+---
+
+## 2026-12-19 — v1.3 Design System, Analytics 2.0, BDM Features & DEMO Replay
+
+### 37. HTTP/1.1 6-connection SSE exhaustion across unclosed tabs in `qa_v13.py`
+- **What happened:** On the first run of `scripts/qa_v13.py`, `360x640_light` and `360x640_dark` passed, then `768x1024_light` hung loading `/api/bdms/BDM002/beat` because earlier tabs kept open `EventSource("/api/events")` connections without closing the tab (`/json/close/{tid}`), exhausting Chromium's HTTP/1.1 per-origin connection limit.
+- **How it was caught:** Timeout inside `scripts/qa_v13.py` showing `Select an outlet from the beat list` while `loadBeat()` waited on `fetch()`.
+- **Fix:** Commit `17f2088` added `beforeunload` `EventSource.close()` cleanup in `app/static/app.js` and `app/static/live.js`, and `close_tab()` in `scripts/qa_v13.py`. All 8/8 viewport × theme runs then passed (`0` overflows, `0` console errors).
+
+### 38. Legacy `qa_v12.py` expected 820 scatter circles on default `/analytics` tab
+- **What happened:** Re-running `scripts/qa_v12.py` passed the two-window live SSE test (`rows=3`) but timed out on `/analytics` waiting for `.svg-chart circle === 820`, because Analytics 2.0 moved the scatter chart onto the **`Outlets`** tab (`data-tab="outlets"`).
+- **How it was caught:** Re-running `scripts/qa_v12.py` regression suite after `v1.3`.
+- **Fix:** Updated `scripts/qa_v12.py` to click `[data-tab="outlets"]` before asserting 820 scatter dots.
+
+### 39. `"Manager dashboard"` wording contradiction in `README.md`
+- **What happened:** `README.md` still listed `"Manager dashboard"` under *"What I left out"* even after read-only, no-login `/live` and `/analytics` coaching pages shipped in `v1.2`/`v1.3`.
+- **How it was caught:** `v1.3` UI audit & corrections checklist.
+- **Fix:** Reworded the left-out row to `"Authenticated manager workflow / surveillance suite"` and noted plainly that `/live` and `/analytics` are read-only, have no login, and exist for coaching context.
+
+---
+
+## 2026-12-19 — v1.4 Sand / Ink / Silver / Mist Visual & UX Pass
+
+### 40. Bulk `#ffffff` → `var(--surface)` broke dark/accent button contrast
+- **What happened:** During the `v1.4` token pass, replacing hardcoded `#ffffff` with `var(--surface)` turned button text on dark/sand fills (`.btn-call`, `.chip.active`, `.icon-btn`) into `--surface` (`#2A2722` in dark mode).
+- **How it was caught:** Post-replace `Select-String` scan of `app/static/styles.css`.
+- **Fix:** Mapped those 7 lines explicitly to semantic ink tokens (`--primary-ink`, `--topbar-ink`, `--score-ink`, or `--ink`) in commit `69437fc`.
+
+### 41. Duplicate CSS blocks from multi-match `edit_file`
+- **What happened:** An `edit_file` targeting `@media (prefers-reduced-motion: reduce)` matched 3 occurrences in `styles.css` and inserted duplicate `.kp-welcome*` and `.kp-beat-summary*` blocks.
+- **How it was caught:** Inspecting `git diff` immediately after the edit.
+- **Fix:** Deduplicated via Python so `styles.css` retains a single definition of each block.
+
+### 42. PowerShell 5.1 quoting mangled inline `python -c` commands
+- **What happened:** Nested double quotes inside `python -c "..."` failed with `SyntaxError` under Windows PowerShell 5.1.
+- **How it was caught:** Command exit code `1`.
+- **Fix:** Used dedicated `.py` scripts, `edit_file`, or `Select-String` instead of deeply quoted inline Python.
+
+### 43. `OA0758` showed `"Volatile"`, `"Steady partner"`, and `"+1150%"` together
+- **What happened:** Raw data for `OA0758` (Prime Mobile, Madurai) jumped from June `Rs 1,29,000` (1 unit) to July `Rs 16,12,000` (`+1149.6%`). The CSV `counter_reason` labelled it `"Steady partner"` alongside the `"Volatile"` tag.
+- **How it was caught:** User visual review + raw CSV inspection.
+- **Fix:** Display-only override in `app/main.py` (`_build_talk_track`) and `app/static/app.js` (`isReboundOutlet` / `formatCounterReason`, commit `8058431`) showing `"Rebounded to Rs 16.1L in 2026-07 after Rs 1.3L in 2026-06 — what changed?"`. Ranking CSV, scores, and ranks stayed untouched (799-row SHA-256 unchanged: `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`).
+
+### 44. Residual old hexes and jargon in `app.js` and `analytics.js`
+- **What happened:** `app.js` still had hardcoded blue/amber/white hexes in the inline mini-map (`#d97706`, `#2563eb`, `#ffffff`) and billing sparkline (`#1d4ed8`, `#60a5fa`, `#cbd5e1`, `#0f172a`, `#334155`), plus `"Polling every 5s (no SSE)"`. `analytics.js` still had `"terracotta-highlighted"` copy and `#a89f92`/`#6b6156` dots/cells.
+- **How it was caught:** Repo-wide hex and jargon `Select-String` scan before final commit (`759d772`).
+- **Fix:** Replaced all of them with CSS variables (`--chart-1..4`, `--primary`, `--ochre`, `--muted`, `--hairline`, `--surface-alt`) and plain labels (`"sand-highlighted"`, `"Refreshing every 5s (auto-backup)"`).
+
+### 45. QA script false negatives caught before trusting results
+- **What happened:** In `scripts/qa_v14_final.py`, (a) clearing `localStorage` *after* navigating to `/` let `"Last used"` render on `360x640_dark`; (b) `app.main:app` with env var hung instead of `create_app()`; (c) theme key was `kp_theme` instead of `cc_theme`; (d) hash-only `Page.navigate("/analytics#tab=bdms")` stayed on the `Overview` tab; and (e) clicking `[data-confirm]` and `#btn-save-visit` synchronously skipped a short DOM update.
+- **How it was caught:** Self-assertions (`assert "Last used" not in w_txt`) and visually opening `1366x768_light_analytics_bdms.png` with `read_file`.
+- **Fix:** Fixed all 5 in `scripts/qa_v14_final.py` and re-ran the full 154-view sweep with DOM tab markers asserted; visually re-verified `outlets`, `bdms`, and `quality` screenshots.
+
+### 46. Dark-mode chart adjacent pair luminance closeness
+- **What happened:** Computing WCAG contrast between adjacent stacked-bar tones showed dark-mode `--chart-1` (`#C0C0C0`, General Trade) vs `--chart-2` (`#D4B37D`, Mobile Specialist) is **`1.09:1`** (light-mode `MS #D4B37D` vs `MY #8C887D` is `1.78:1`, `MY` vs `PR #C0C0C0` is `1.95:1`).
+- **How it was caught:** Running the explicit Python chart-pair contrast script on `tokens.css`.
+- **Fix:** Documented honestly in the report; stacked bars use a **2px gap**, visible legend, and hover/focus tooltips so segments are never distinguished by hue alone.
+
 
 
 

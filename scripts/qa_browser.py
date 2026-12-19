@@ -193,7 +193,7 @@ async def run_qa() -> dict:
 
             # 3. Empty search state
             await search_outlet("ZZZZNONEXISTENT")
-            await cdp.wait_for("document.body.textContent.includes('No outlets matched')")
+            await cdp.wait_for("document.body.textContent.includes('No outlets match')")
             await snap("03_empty_search")
 
             # 4. V00002 / OA0662 Brief
@@ -201,7 +201,7 @@ async def run_qa() -> dict:
             await cdp.wait_for("document.querySelector('[data-outlet=\"OA0662\"]')")
             await cdp.eval("document.querySelector('[data-outlet=\"OA0662\"]').click()")
             await cdp.wait_for("document.body.textContent.includes('Not recorded')")
-            b662_txt = await cdp.eval("document.getElementById('app').textContent")
+            b662_txt = await cdp.eval("document.getElementById('shell').textContent")
             check("OA0662_credit_not_recorded", "Not recorded" in b662_txt, "credit terms honest")
             check("OA0662_no_amount_owed_fake", "Rs 0 owed" not in b662_txt.lower(), "no fake balance")
             await snap("04_brief_oa0662")
@@ -409,7 +409,7 @@ async def run_qa() -> dict:
             await cdp.wait_for("document.querySelector('[data-outlet]')")
             await cdp.eval("""(() => {
                 const card = document.querySelector('[data-outlet]');
-                card.querySelector('.outlet-title').textContent = '#1 · Sri Venkatachalapathy Super Mega Mobile World Communications Pvt Ltd - Main Counter';
+                card.querySelector('.kp-br-name').textContent = '#1 · Sri Venkatachalapathy Super Mega Mobile World Communications Pvt Ltd - Main Counter';
             })()""")
             await snap("19_long_names_stress")
 

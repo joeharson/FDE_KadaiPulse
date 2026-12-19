@@ -1,0 +1,60 @@
+{
+  "total_views": 154,
+  "viewports": [
+    "360x640",
+    "390x844",
+    "768x1024",
+    "1024x768",
+    "1366x768",
+    "1920x1080",
+    "2560x1440"
+  ],
+  "console_errors": [],
+  "exceptions": [],
+  "oa0758_check": {
+    "has_rebounded": true,
+    "no_steady_partner": true,
+    "no_1150": true
+  },
+  "overflow_count": 0,
+  "overflows": [],
+  "touch_tap_fail_views": 0,
+  "touch_tap_fails": [],
+  "contrast_fail_views": 0,
+  "contrast_fails": [],
+  "max_scrollbars": 1,
+  "scrollbar_summary": {
+    "360x640": [
+      1
+    ],
+    "390x844": [
+      1
+    ],
+    "768x1024": [
+      0,
+      1
+    ],
+    "1024x768": [
+      0,
+      1
+    ],
+    "1366x768": [
+      0,
+      1
+    ],
+    "1920x1080": [
+      0,
+      1
+    ],
+    "2560x1440": [
+      0,
+      1
+    ]
+  },
+  "two_pane_doc_scroll": [
+    "1024x768_light_welcome",
+    "1024x768_dark_welcome",
+    "1366x768_light_welcome",
+    "1366x768_dark_welcome"
+  ]
+}

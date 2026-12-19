@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#4D4A42"/>
+  <!-- Shop awning (ink + sand scallop) -->
+  <path d="M24 44 L34 26 H94 L104 44 Z" fill="#2B2924"/>
+  <path d="M24 44 C24 52 38 52 38 44 C38 52 52 52 52 44 C52 52 64 52 64 44 C64 52 76 52 76 44 C76 52 90 52 90 44 C90 52 104 52 104 44" fill="#D4B37D"/>
+  <!-- Shop body (mist) -->
+  <rect x="30" y="52" width="68" height="50" rx="6" fill="#F5F5F5"/>
+  <!-- Pulse line (sand accent on dark ink inner band for crisp contrast) -->
+  <rect x="34" y="61" width="60" height="32" rx="4" fill="#2B2924"/>
+  <path d="M36 77 H50 L57 65 L66 89 L74 72 L80 77 H92" fill="none" stroke="#D4B37D" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
