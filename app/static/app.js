@@ -929,12 +929,20 @@
       delLS(LS_DRAFT(state.bdmCode, o.outlet_code));
       stopTimer();
       const durSec = Math.max(0, Math.round((new Date(savedAt) - new Date(draft.started_at)) / 1000));
+      const preview = computeLocalCheckinPreview(brief, draft);
+      const offlineStatus =
+        preview.badge === "Verified"
+          ? "verified (pending sync)"
+          : preview.badge === "Location ambiguous"
+            ? "location_ambiguous"
+            : "unverifiable (pending sync)";
       renderSaved(
         {
           client_visit_id: payload.client_visit_id,
           duration_seconds: durSec,
           outcome_status: payload.outcome_status,
-          checkin_status: o.is_ambiguous_listing ? "location_ambiguous" : "unverifiable",
+          checkin_status: offlineStatus,
+          confirmed_outlet_ref: payload.confirmed_outlet_ref,
           confirmation_source: payload.confirmed_outlet_ref ? "BDM-declared" : "",
         },
         true,
