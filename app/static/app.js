@@ -401,14 +401,35 @@
     }
   }
 
+  async function loadWelcomeMetrics() {
+    try {
+      const [ovRes, otRes] = await Promise.all([
+        fetch("/api/analytics/overview"),
+        fetch("/api/analytics/outlets"),
+      ]);
+      if (!ovRes.ok || !otRes.ok) return;
+      const ov = await ovRes.json();
+      const ot = await otRes.json();
+      const k = ov.kpis;
+      const c = ot.correlations.all_nonburst;
+      const elAct = document.getElementById("kp-stat-active");
+      const elTop = document.getElementById("kp-stat-top20");
+      const elCor = document.getElementById("kp-stat-corr");
+      if (elAct) elAct.textContent = `${k.active_first_month} → ${k.active_latest_month}`;
+      if (elTop) elTop.textContent = `${k.top20_share_pct}%`;
+      if (elCor) elCor.textContent = `r = ${c.pearson_r.toFixed(2)}`;
+    } catch {}
+  }
+
   function renderBdms(bdms) {
+    setHeader("KadaiPulse", "The Counter Conversation", false);
     const last = getLS(LS_BDM);
     const ordered = [...bdms].sort((a, b) => (a.bdm_code === last ? -1 : b.bdm_code === last ? 1 : 0));
     const cards = ordered
       .map((b) => {
         const pinned = b.bdm_code === last;
-        const donePill = b.done_today ? `<span class="pill pill-green">${b.done_today} done</span>` : "";
-        const revPill = b.revisit_today ? `<span class="pill pill-amber">${b.revisit_today} revisit</span>` : "";
+        const donePill = b.done_today ? `<span class="kp-badge kp-badge-olive">${b.done_today} saved</span>` : "";
+        const revPill = b.revisit_today ? `<span class="kp-badge kp-badge-ochre">${b.revisit_today} revisit</span>` : "";
         return `
           <button class="bdm-btn ${pinned ? "pinned" : ""}" data-bdm="${esc(b.bdm_code)}" type="button">
             <span>
@@ -417,22 +438,61 @@
             </span>
             <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
               ${donePill}${revPill}
-              ${!donePill && !revPill ? `<span class="pill pill-blue">Open</span>` : ""}
+              ${!donePill && !revPill ? `<span class="kp-badge kp-badge-tint">Open</span>` : ""}
             </span>
           </button>`;
       })
       .join("");
     elList.innerHTML = `
-      <div class="start-here" role="region" aria-label="Start here walkthrough">
-        <p class="section-label" style="margin:0 0 4px;">Start here (quick 60-second tour)</p>
-        <p class="muted" style="margin:0;">1. Tap <strong>BDM002 (Prakash M · Madurai)</strong> → 2. Search <strong>OA0812</strong> (<code>0.0 m</code> pair) → 3. Open <a href="/live" style="font-weight:700;color:var(--accent-ink);">Live Board</a> &amp; <a href="/analytics" style="font-weight:700;color:var(--accent-ink);">Insights</a>.</p>
-      </div>
-      <div class="card">
-        <p class="section-label" style="margin:0;">Who is on the beat today?</p>
-        <p class="hint" style="margin-top:6px;">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in old log (not verified)).</p>
-      </div>
+      <section class="kp-welcome" aria-label="Welcome to KadaiPulse">
+        <div class="kp-welcome-hero">
+          <div class="kp-welcome-brand">
+            <img src="/static/icon.svg" alt="KadaiPulse logo" width="38" height="38" style="border-radius:10px;">
+            <div>
+              <h2 class="kp-welcome-title">KadaiPulse</h2>
+              <p class="kp-eyebrow" style="margin-top:1px;">The Counter Conversation</p>
+            </div>
+          </div>
+          <p class="kp-welcome-lead">Walk into every shop knowing which accounts need attention, what was promised last time, and what to say at the counter.</p>
+          <div class="kp-welcome-actions">
+            <button type="button" id="btn-open-bdm002" class="kp-btn-primary">Open BDM002's beat</button>
+            <a href="/live" class="kp-btn-quiet">Live board</a>
+          </div>
+        </div>
+        <div class="kp-steps-strip" aria-label="How a visit flows">
+          <div class="kp-step-cell"><strong>1. Location</strong>Check in honestly (or mark unverifiable)</div>
+          <div class="kp-step-cell"><strong>2. Conversation</strong>5-item shop checklist &amp; promise</div>
+          <div class="kp-step-cell"><strong>3. Save</strong>Auto duration, receipt &amp; next stop</div>
+        </div>
+        <div class="kp-welcome-stats" aria-label="Live metrics from cleaned data">
+          <div class="kp-wstat">
+            <span class="kp-wstat-val" id="kp-stat-active">—</span>
+            <span class="kp-wstat-lbl">Active shops (Feb → Jul)</span>
+          </div>
+          <div class="kp-wstat">
+            <span class="kp-wstat-val" id="kp-stat-top20">—</span>
+            <span class="kp-wstat-lbl">Top 20% revenue share</span>
+          </div>
+          <div class="kp-wstat">
+            <span class="kp-wstat-val" id="kp-stat-corr">—</span>
+            <span class="kp-wstat-lbl">Visits vs value (old log)</span>
+          </div>
+        </div>
+      </section>
+      <p class="kp-picker-heading">Pick your name to open today's beat (no password required)</p>
       <div class="bdm-grid">${cards}</div>
     `;
+    const b2 = document.getElementById("btn-open-bdm002");
+    if (b2) {
+      b2.addEventListener("click", () => {
+        setLS(LS_BDM, "BDM002");
+        state.includeAll = false;
+        state.beatFilter = "all";
+        state.searchQuery = "";
+        state.selectedOutletCode = null;
+        loadBeat("BDM002", false, "", false, "all");
+      });
+    }
     elList.querySelectorAll("[data-bdm]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const code = btn.getAttribute("data-bdm");
@@ -444,6 +504,7 @@
         loadBeat(code, false, "", false, "all");
       });
     });
+    loadWelcomeMetrics();
   }
 
   // ---- S2: Today's Beat ----
@@ -728,134 +789,206 @@
     }
   }
 
+  function renderBriefMiniSpark(rows) {
+    if (!rows || !rows.length) return "";
+    const vals = rows.map((r) => Number(r.value || 0));
+    const maxV = Math.max(1, ...vals);
+    const W = 136, H = 36, pad = 3;
+    const step = vals.length > 1 ? (W - pad * 2) / (vals.length - 1) : 0;
+    const pts = vals
+      .map((v, i) => `${(pad + i * step).toFixed(1)},${(H - pad - (v / maxV) * (H - pad * 2)).toFixed(1)}`)
+      .join(" ");
+    const lx = pad + (vals.length - 1) * step;
+    const ly = H - pad - (vals[vals.length - 1] / maxV) * (H - pad * 2);
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="36" role="img" aria-label="6-month revenue sparkline">
+      <polyline fill="none" stroke="var(--kp-muted)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="var(--kp-accent)"/>
+    </svg>`;
+  }
+
+  function kpBucketBadge(bucket) {
+    const [bTxt] = bucketLabel(bucket);
+    if (bucket === "steady_active") return [bTxt, "kp-badge-olive"];
+    if (bucket === "sharp_drop" || bucket === "missed_last_month") return [bTxt, "kp-badge-brick"];
+    if (bucket === "mild_drop" || bucket === "volatile_or_sliding" || bucket === "lapsed_2m_plus") return [bTxt, "kp-badge-ochre"];
+    return [bTxt, "kp-badge-tint"];
+  }
+
   function renderBrief(data, fromCache) {
     setView("brief");
     const o = data.outlet;
     setHeader(o.outlet_name, `${o.outlet_code} · ${o.type} · ${o.town}`, true);
 
-    const [bTxt, bCls] = bucketLabel(o.score_bucket);
-    const phoneHtml = o.phone_clean
-      ? `<a class="btn btn-call mt-8" href="tel:${esc(o.phone_clean)}">Call ${esc(o.phone_clean)}</a>`
-      : `<button class="btn btn-secondary mt-8" disabled type="button">No valid phone on file${o.phone_raw ? " (raw: " + esc(o.phone_raw) + ")" : ""}</button>`;
-
+    const [bTxt, bCls] = kpBucketBadge(o.score_bucket);
     const momTxt =
       o.mom_pct_change == null
-        ? "—"
-        : `${o.mom_pct_change >= 0 ? "+" : ""}${(o.mom_pct_change * 100).toFixed(0)}% vs prev`;
+        ? "No prior-month bill"
+        : `${o.mom_pct_change >= 0 ? "+" : ""}${(o.mom_pct_change * 100).toFixed(0)}% vs prev month`;
 
-    const lv = data.last_visit;
-    const lvHtml = lv
-      ? `<div class="card">
-           <p class="section-label">Last remark — from old log (not verified) <span class="muted">(${esc(lv.visit_date)})</span></p>
-           <div class="tag-row">
-             <span class="pill pill-slate">${esc(lv.purpose)}</span>
-             ${lv.is_closed_or_unavailable ? `<span class="pill pill-amber">Closed / unavailable</span>` : ""}
-             ${lv.visit_date_ambiguous ? `<span class="pill pill-slate">Date DD/MM assumed</span>` : ""}
-           </div>
-           <p class="reason">${esc(lv.remarks)}</p>
-           <p class="muted mt-8">Legacy duration: ${lv.duration_missing ? "blank (not recorded)" : esc(lv.duration_mins) + " min (legacy unreliable)"}</p>
-         </div>`
-      : `<div class="card"><p class="section-label">Last remark — from old log (not verified)</p><p class="muted">No non-burst historical visit logged.</p></div>`;
+    const phoneIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.77.62 2.61a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.47-1.19a2 2 0 0 1 2.11-.45c.84.29 1.71.5 2.61.62A2 2 0 0 1 22 16.92z"/></svg>`;
+    const phoneHtml = o.phone_clean
+      ? `<a class="kp-btn-quiet" href="tel:${esc(o.phone_clean)}" aria-label="Call ${esc(o.phone_clean)}">${phoneIcon}<span>Call ${esc(o.phone_clean)}</span></a>`
+      : `<span class="kp-badge kp-badge-tint">No valid phone</span>`;
 
     const lp = data.last_promise;
     const briefDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
     const currentPromiseStatus = (briefDraft && briefDraft.last_promise_status) || "";
-    const lpHtml = lp
-      ? `<div class="banner banner-blue" id="last-promise-card" role="region" aria-label="Last promise carried forward">
-           <p class="section-label" style="margin:0;">Last promise: ${esc(lp.text)}, saved ${esc(lp.saved_date)}</p>
-           <p class="hint" style="margin:4px 0 6px;">How did we do on it? (Also editable inside item 3 during check-in.)</p>
-           <div class="chips" role="group" aria-label="Last promise status">
+    const lpSec = lp
+      ? `<div class="kp-sec" id="last-promise-card" role="region" aria-label="Last promise carried forward">
+           <p class="kp-eyebrow"><span>Last promise · saved ${esc(lp.saved_date)}</span><span class="kp-badge kp-badge-ochre">Follow up</span></p>
+           <p style="margin:6px 0 0;font-size:15px;color:var(--kp-ink);">${esc(lp.text)}</p>
+           <div class="kp-seg" role="group" aria-label="Last promise status">
              ${["Done", "Partly", "Not yet", "N/A"]
                .map(
                  (st) =>
-                   `<button type="button" class="chip ${currentPromiseStatus === st ? "active" : ""}" data-brief-promise="${esc(st)}">${esc(st)}</button>`
+                   `<button type="button" class="kp-seg-btn ${currentPromiseStatus === st ? "active" : ""}" data-brief-promise="${esc(st)}">${esc(st)}</button>`
                )
                .join("")}
            </div>
          </div>`
       : "";
 
-    const pairHtml = o.pair_display_note
-      ? `<div class="banner banner-amber"><strong>Duplicate / branch listing:</strong> ${esc(o.pair_display_note)}. Both records are kept separately in master data — check-in will ask you to confirm by outlet name.</div>`
+    const tt = data.talk_track;
+    const activeTT = state.briefTalkTab || "say";
+    const ttSec = tt
+      ? `<div class="kp-sec talk-track" role="region" aria-label="Counter talk track">
+           <p class="kp-eyebrow"><span>Talk track</span></p>
+           <div class="kp-seg" role="tablist" aria-label="Talk track prompts">
+             ${[["say", "Say"], ["ask", "Ask"], ["offer", "Offer"]]
+               .map(
+                 ([k, lbl]) =>
+                   `<button type="button" role="tab" aria-selected="${activeTT === k ? "true" : "false"}" class="kp-seg-btn ${activeTT === k ? "active" : ""}" data-tt-tab="${k}">${lbl}</button>`
+               )
+               .join("")}
+           </div>
+           <p class="kp-seg-panel" id="kp-tt-text">${esc(tt[activeTT] || tt.say)}</p>
+         </div>`
       : "";
 
-    const mismatchHtml = o.status_billing_mismatch
-      ? `<div class="banner banner-slate"><strong>Status note:</strong> Master says <em>${esc(o.status_clean)}</em>, which conflicts with actual billing. Trust the 6-month trend below.</div>`
+    const pairSec = o.pair_display_note
+      ? `<div class="kp-sec kp-sec-tint">
+           <p style="margin:0;font-size:13px;line-height:1.45;"><strong>Shared listing:</strong> ${esc(o.pair_display_note)}. Both records remain separate — check-in confirms by outlet name.</p>
+         </div>`
       : "";
 
-    const cacheBanner = fromCache
-      ? `<div class="banner banner-amber"><strong>Offline mode:</strong> showing cached brief.</div>`
+    const mismatchSec = o.status_billing_mismatch
+      ? `<div class="kp-sec kp-sec-muted">
+           <p style="margin:0;font-size:13px;color:var(--kp-muted);">Master status says <em>${esc(o.status_clean)}</em>, which conflicts with actual billing. Rely on the 6-month trend above.</p>
+         </div>`
+      : "";
+
+    const lv = data.last_visit;
+    const lvSec = lv
+      ? `<div class="kp-sec">
+           <p class="kp-eyebrow"><span>Last remark · old log (not verified)</span><span>${esc(lv.visit_date)}</span></p>
+           <p style="margin:6px 0 0;font-size:14px;color:var(--kp-ink);">${esc(lv.remarks)}</p>
+           <p style="margin:4px 0 0;font-size:12px;color:var(--kp-muted);">${esc(lv.purpose)}${lv.is_closed_or_unavailable ? " · Marked closed/unavailable" : ""} · Duration: ${lv.duration_missing ? "not recorded" : esc(lv.duration_mins) + " min (unreliable)"}</p>
+         </div>`
+      : `<div class="kp-sec">
+           <p class="kp-eyebrow"><span>Last remark · old log (not verified)</span></p>
+           <p style="margin:6px 0 0;font-size:13px;color:var(--kp-muted);">No non-burst visit in the old log.</p>
+         </div>`;
+
+    const nm = data.neighbour_map;
+    const nmCount = nm && nm.neighbours ? nm.neighbours.length : 0;
+    const mapSummaryLabel =
+      nm && !nm.has_coords
+        ? "Nearby pins (50 m) — no coordinates on file"
+        : `Nearby pins (${nm ? Number(nm.radius_m || 50) : 50} m) — ${nmCount} match${nmCount === 1 ? "" : "es"}`;
+    const mapInner = nm
+      ? nm.has_coords
+        ? renderNeighbourMap(nm).replace(/^<div class="card">/, "").replace(/<\/div>$/, "")
+        : `<p style="margin:4px 0 0;font-size:13px;color:var(--kp-muted);">No GPS coordinates stored for ${esc(o.outlet_code)}. Check-in will be marked unverifiable (or ambiguous if paired).</p>`
+      : "";
+
+    const sb = data.score_breakdown;
+    const sbSec = sb
+      ? `<div class="kp-sec">
+           <details class="kp-details rank-details">
+             <summary>Why this rank? (Score ${Number(o.priority_score).toFixed(1)})</summary>
+             <div class="kp-details-body">
+               <div class="kp-factor-line">
+                 <div class="kp-factor-item"><strong>${Number(sb.value_at_stake).toFixed(3)}</strong>Value</div>
+                 <div class="kp-factor-item"><strong>${Number(sb.lapse_risk).toFixed(3)}</strong>Lapse</div>
+                 <div class="kp-factor-item"><strong>${Number(sb.neglect_factor).toFixed(3)}</strong>Neglect</div>
+               </div>
+               <p style="margin:8px 0 0;">100 × ${Number(sb.value_at_stake).toFixed(3)} × ${Number(sb.lapse_risk).toFixed(3)} × ${Number(sb.neglect_factor).toFixed(3)} = ${Number(sb.priority_score).toFixed(1)}</p>
+             </div>
+           </details>
+         </div>`
+      : "";
+
+    const cacheSec = fromCache
+      ? `<div class="kp-sec kp-sec-tint"><p style="margin:0;font-size:13px;"><strong>Offline:</strong> showing last saved brief.</p></div>`
       : "";
 
     elDetail.innerHTML = `
-      ${cacheBanner}
-      ${lpHtml}
-      ${pairHtml}
-      ${mismatchHtml}
-      <div class="card">
-        <div class="tag-row" style="margin-top:0;">
-          <span class="pill ${bCls}">${esc(bTxt)} · Score ${Number(o.priority_score).toFixed(1)}</span>
-          <span class="pill pill-blue">${esc(o.type)}</span>
-          ${o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS pin</span>` : ""}
-        </div>
-        <p class="reason">${esc(o.counter_reason)}</p>
-        ${
-          data.score_breakdown
-            ? `<details class="rank-details">
-                 <summary>Why this rank? (computed breakdown)</summary>
-                 <div class="rank-breakdown-body">
-                   <div class="factor-grid">
-                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.value_at_stake).toFixed(3)}</span><span class="factor-lbl">Value</span></div>
-                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.lapse_risk).toFixed(3)}</span><span class="factor-lbl">Lapse</span></div>
-                     <div class="factor-box"><span class="factor-val">${Number(data.score_breakdown.neglect_factor).toFixed(3)}</span><span class="factor-lbl">Neglect</span></div>
-                   </div>
-                   <p class="muted" style="margin:0;">Formula: <code>100 × ${Number(data.score_breakdown.value_at_stake).toFixed(3)} × ${Number(data.score_breakdown.lapse_risk).toFixed(3)} × ${Number(data.score_breakdown.neglect_factor).toFixed(3)}</code> = <strong>${Number(data.score_breakdown.priority_score).toFixed(1)}</strong></p>
-                 </div>
-               </details>`
-            : ""
-        }
-        ${
-          data.talk_track
-            ? `<div class="talk-track" role="region" aria-label="Counter talk-track prompts">
-                 <p class="section-label" style="margin:0 0 4px;">Talk track (quick prompts)</p>
-                 <p class="talk-track-row"><strong>Say:</strong> ${esc(data.talk_track.say)}</p>
-                 <p class="talk-track-row"><strong>Ask:</strong> ${esc(data.talk_track.ask)}</p>
-                 <p class="talk-track-row"><strong>Offer:</strong> ${esc(data.talk_track.offer)}</p>
-               </div>`
-            : ""
-        }
-        <p class="muted mt-8">Owner (display only): <strong>${esc(o.owner_name)}</strong></p>
-        ${phoneHtml}
-      </div>
-
-      ${renderNeighbourMap(data.neighbour_map)}
-
-      <div class="card">
-        <p class="section-label">Billing performance (${esc(data.as_of_date.slice(0, 7))} vs prev)</p>
-        <div class="kpi-row">
-          <div class="kpi-box">
-            <div class="kpi-label">Latest month</div>
-            <div class="kpi-val">${inrShort(o.val_last_month)}</div>
-            <div class="muted">${esc(momTxt)}</div>
+      <div class="kp-brief-wrap">
+        <article class="kp-sheet" aria-label="Outlet brief">
+          ${cacheSec}
+          ${pairSec}
+          <div class="kp-sec">
+            <p class="kp-eyebrow">
+              <span>${esc(data.as_of_date.slice(0, 7))} billing · 6-mo ${inrShort(o.total_value_6m)}</span>
+              <span class="kp-badge ${bCls}">${esc(bTxt)}</span>
+            </p>
+            <div class="kp-kpi-row">
+              <div>
+                <div class="kp-kpi-num">${inrShort(o.val_last_month)}</div>
+                <div class="kp-kpi-sub">${esc(momTxt)} · ${o.visits_nonburst_90d} visit(s) in 90d</div>
+              </div>
+              <div class="kp-spark-box">${renderBriefMiniSpark(data.billing_6m)}</div>
+            </div>
+            <p class="kp-say-first"><span class="kp-say-label">Say this first</span>${esc(o.counter_reason)}</p>
           </div>
-          <div class="kpi-box">
-            <div class="kpi-label">6-mo total</div>
-            <div class="kpi-val">${inrShort(o.total_value_6m)}</div>
-            <div class="muted">${o.visits_nonburst_90d} visit(s) in 90d</div>
+
+          ${lpSec}
+          ${ttSec}
+
+          <div class="kp-sec">
+            <div class="kp-owner-row">
+              <div>
+                <p class="kp-eyebrow">Owner (display only)</p>
+                <p class="kp-owner-name">${esc(o.owner_name)}</p>
+              </div>
+              ${phoneHtml}
+            </div>
           </div>
-        </div>
-        <div class="mt-12">${renderSparkline(data.billing_6m)}</div>
-      </div>
 
-      <div class="card">
-        <p class="section-label">Credit terms</p>
-        <p style="margin:4px 0;font-weight:700;">${esc(o.credit_label)}</p>
-        <p class="muted">No receivables / amount-owed ledger is available in this system. Never guess a pending balance.</p>
-      </div>
+          <div class="kp-sec">
+            <p class="kp-eyebrow"><span>Credit terms</span><span>${esc(o.credit_label)}</span></p>
+            <p style="margin:4px 0 0;font-size:12px;color:var(--kp-muted);">No receivables ledger available — never guess an amount owed.</p>
+          </div>
 
-      ${lvHtml}
-      <div class="detail-inline-cta"></div>
+          ${lvSec}
+          ${mismatchSec}
+
+          <div class="kp-sec">
+            <details class="kp-details">
+              <summary>${esc(mapSummaryLabel)}</summary>
+              <div class="kp-details-body">${mapInner}</div>
+            </details>
+          </div>
+
+          ${sbSec}
+        </article>
+        <div class="detail-inline-cta"></div>
+      </div>
     `;
+
+    elDetail.querySelectorAll("[data-tt-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-tt-tab");
+        state.briefTalkTab = k;
+        elDetail.querySelectorAll("[data-tt-tab]").forEach((b) => {
+          const on = b.getAttribute("data-tt-tab") === k;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        const panel = elDetail.querySelector("#kp-tt-text");
+        if (panel && tt) panel.textContent = tt[k] || tt.say;
+      });
+    });
 
     const existingDraft = getLS(LS_DRAFT(state.bdmCode, o.outlet_code));
     elDetail.querySelectorAll("[data-brief-promise]").forEach((btn) => {
@@ -891,7 +1024,7 @@
     const btnLabel = existingDraft ? "Resume Check-In (Draft Saved)" : "Start Check-In";
 
     setPrimaryCta(
-      `<button id="btn-start-visit" class="btn btn-primary" type="button">${btnLabel}</button>`,
+      `<button id="btn-start-visit" class="kp-btn-primary" type="button">${btnLabel}</button>`,
       (root) => {
         const b = root.querySelector("#btn-start-visit");
         if (b) b.addEventListener("click", () => openVisit(data));

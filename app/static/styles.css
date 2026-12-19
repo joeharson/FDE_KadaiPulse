@@ -1932,6 +1932,121 @@ summary:focus-visible,
   outline-color: #e2885c;
 }
 
+/* ---- v1.4 Welcome Screen ---- */
+.kp-welcome {
+  background: var(--kp-surface);
+  border: 1px solid var(--kp-hairline);
+  border-radius: var(--kp-r-lg);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.kp-welcome-hero {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--kp-hairline);
+}
+
+.kp-welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.kp-welcome-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--kp-ink);
+  line-height: 1.15;
+}
+
+.kp-welcome-lead {
+  margin: 6px 0 16px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--kp-muted);
+}
+
+.kp-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.kp-welcome-actions .kp-btn-primary {
+  width: auto;
+  flex: 1 1 200px;
+}
+
+.kp-welcome-actions .kp-btn-quiet {
+  flex: 0 1 auto;
+}
+
+.kp-steps-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--kp-hairline);
+  background: var(--kp-tint);
+}
+
+.kp-step-cell {
+  padding: 12px 10px;
+  border-right: 1px solid var(--kp-hairline);
+  font-size: 12px;
+  color: var(--kp-muted);
+}
+
+.kp-step-cell:last-child {
+  border-right: none;
+}
+
+.kp-step-cell strong {
+  display: block;
+  font-size: 13px;
+  color: var(--kp-ink);
+  margin-bottom: 2px;
+}
+
+.kp-welcome-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--kp-surface);
+}
+
+.kp-wstat {
+  padding: 12px 12px;
+  border-right: 1px solid var(--kp-hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-wstat:last-child {
+  border-right: none;
+}
+
+.kp-wstat-val {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--kp-ink);
+  line-height: 1.2;
+}
+
+.kp-wstat-lbl {
+  display: block;
+  font-size: 11px;
+  color: var(--kp-muted);
+  margin-top: 2px;
+}
+
+.kp-picker-heading {
+  margin: 14px 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kp-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kp-seg-btn, .kp-btn-quiet, .kp-btn-primary { transition: none !important; transform: none !important; }
 }
