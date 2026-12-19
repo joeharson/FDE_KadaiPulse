@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import json
+import math
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +60,107 @@ def _parse_iso(ts: str) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float:
+    n = len(xs)
+    if n < 2:
+        return 0.0
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    dx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    dy = math.sqrt(sum((y - my) ** 2 for y in ys))
+    return round(num / (dx * dy), 4) if dx and dy else 0.0
+
+
+def _avg_ranks(vs: list[float]) -> list[float]:
+    idx = sorted(range(len(vs)), key=lambda i: vs[i])
+    ranks = [0.0] * len(vs)
+    i = 0
+    while i < len(vs):
+        j = i
+        while j + 1 < len(vs) and vs[idx[j + 1]] == vs[idx[i]]:
+            j += 1
+        avg = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[idx[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def _spearman(xs: list[float], ys: list[float]) -> float:
+    if len(xs) < 2:
+        return 0.0
+    return _pearson(_avg_ranks(xs), _avg_ranks(ys))
+
+
+def _load_analytics_static(clean_dir: Path) -> dict[str, Any]:
+    """Load read-only scatter, correlation, and BDM quality data from data/clean/."""
+    feat_path = clean_dir / "outlet_features.csv"
+    qual_path = clean_dir / "bdm_quality.csv"
+    scatter: list[dict[str, Any]] = []
+    raw_v: list[float] = []
+    nb_v: list[float] = []
+    vals: list[float] = []
+    billed_raw_v: list[float] = []
+    billed_nb_v: list[float] = []
+    billed_vals: list[float] = []
+
+    if feat_path.exists():
+        with feat_path.open("r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                v_raw = float(r.get("visits_raw_90d") or 0)
+                v_nb = float(r.get("visits_nonburst_90d") or 0)
+                tv = float(r.get("total_value_6m") or 0)
+                raw_v.append(v_raw)
+                nb_v.append(v_nb)
+                vals.append(tv)
+                if tv > 0:
+                    billed_raw_v.append(v_raw)
+                    billed_nb_v.append(v_nb)
+                    billed_vals.append(tv)
+                scatter.append({
+                    "outlet_code": r["outlet_code"],
+                    "outlet_name": r["outlet_name"],
+                    "town": r["town"],
+                    "type": r["type"],
+                    "visits_raw_90d": int(v_raw),
+                    "visits_nonburst_90d": int(v_nb),
+                    "total_value_6m": int(round(tv)),
+                    "burst_excluded": int(float(r.get("burst_visits_excluded") or 0)),
+                })
+
+    bdm_quality: list[dict[str, Any]] = []
+    if qual_path.exists():
+        with qual_path.open("r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                bdm_quality.append({
+                    "bdm_code": r["bdm_code"],
+                    "bdm_name": r["bdm_name"],
+                    "territory": r["territory"],
+                    "visits_raw": int(r["visits_raw"]),
+                    "burst_visits_off_terr": int(r["burst_visits_off_terr"]),
+                    "visits_nonburst": int(r["visits_nonburst"]),
+                    "visits_per_day_raw": float(r["visits_per_day_raw"]),
+                    "top20_billed_outlets": int(r["top20_billed_outlets"]),
+                    "top20_visited_ge4_pct": float(r["top20_visited_ge4_pct"]),
+                    "exact_00_checkin_pct": float(r["exact_00_checkin_pct"]),
+                    "blank_duration_pct": float(r["blank_duration_pct"]),
+                    "closed_ge20m_pct": float(r["closed_ge20m_pct"]),
+                    "dup_same_day_rows": int(r["dup_same_day_rows"]),
+                })
+
+    return {
+        "scatter": scatter,
+        "correlations": {
+            "all_raw": {"n": len(vals), "pearson_r": _pearson(raw_v, vals), "spearman_rho": _spearman(raw_v, vals)},
+            "all_nonburst": {"n": len(vals), "pearson_r": _pearson(nb_v, vals), "spearman_rho": _spearman(nb_v, vals)},
+            "billed_raw": {"n": len(billed_vals), "pearson_r": _pearson(billed_raw_v, billed_vals), "spearman_rho": _spearman(billed_raw_v, billed_vals)},
+            "billed_nonburst": {"n": len(billed_vals), "pearson_r": _pearson(billed_nb_v, billed_vals), "spearman_rho": _spearman(billed_nb_v, billed_vals)},
+        },
+        "bdm_quality": bdm_quality,
+    }
 
 
 def _extract_help_committed(checklist_json: str) -> str:
@@ -728,6 +831,55 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         finally:
             conn.close()
 
+    @application.get("/api/analytics")
+    def get_analytics() -> dict[str, Any]:
+        """Read-only analytics payload using existing data/clean outputs + app-saved visits."""
+        static_data = _load_analytics_static(CLEAN_DIR)
+        conn = db()
+        try:
+            aod = get_as_of(conn)
+            total_app_visits = conn.execute("SELECT COUNT(*) FROM new_visits").fetchone()[0]
+            promise_rows = conn.execute(
+                """SELECT COALESCE(NULLIF(TRIM(last_promise_status), ''), '(none)') AS st, COUNT(*) AS cnt
+                   FROM new_visits GROUP BY st"""
+            ).fetchall()
+            promise_map = {r["st"]: int(r["cnt"]) for r in promise_rows}
+            promise_counts = [
+                {"status": s, "count": promise_map.get(s, 0)}
+                for s in ("Done", "Partly", "Not yet", "N/A")
+            ]
+
+            checkin_rows = conn.execute(
+                "SELECT checkin_status, COUNT(*) AS cnt FROM new_visits GROUP BY checkin_status"
+            ).fetchall()
+            checkin_map = {r["checkin_status"]: int(r["cnt"]) for r in checkin_rows}
+            checkin_counts = [
+                {"status": s, "count": checkin_map.get(s, 0)}
+                for s in ("verified", "location_ambiguous", "unverifiable")
+            ]
+
+            return {
+                "as_of_date": aod,
+                "read_only": True,
+                "auth_required": False,
+                "scatter": static_data["scatter"],
+                "correlations": static_data["correlations"],
+                "bdm_quality": static_data["bdm_quality"],
+                "app_visits_summary": {
+                    "total_visits": int(total_app_visits),
+                    "promise_counts": promise_counts,
+                    "promise_not_recorded": int(promise_map.get("(none)", 0)),
+                    "checkin_counts": checkin_counts,
+                },
+                "sources": {
+                    "scatter": "data/clean/outlet_features.csv + billing_clean.csv (old log (not verified) for visits)",
+                    "bdm_quality": "data/clean/bdm_quality.csv (old log (not verified))",
+                    "app_visits": "SQLite new_visits (app-saved visits only)",
+                },
+            }
+        finally:
+            conn.close()
+
     @application.get("/api/bdms/{bdm_code}/visits/today")
     def today_visits(bdm_code: str) -> dict[str, Any]:
         conn = db()
@@ -754,6 +906,10 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         @application.get("/live")
         def live_page() -> FileResponse:
             return FileResponse(str(STATIC_DIR / "live.html"))
+
+        @application.get("/analytics")
+        def analytics_page() -> FileResponse:
+            return FileResponse(str(STATIC_DIR / "analytics.html"))
 
     return application
 

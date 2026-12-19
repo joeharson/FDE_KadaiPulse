@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Analytics — Counter Conversation</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="/" class="icon-btn nav-back-link" aria-label="Back to BDM Counter App">←</a>
+        <div>
+          <h1 class="topbar-title">Analytics</h1>
+          <p class="topbar-sub">Read-only · Inline SVG · No login</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="analytics-asof" class="asof-badge">As of —</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wide" id="analytics-main">
+    <div class="inline-wrap" style="margin-bottom:12px;">
+      <span class="pill pill-slate">Read-only summary</span>
+      <nav class="subnav" aria-label="App pages">
+        <a href="/" class="nav-pill">BDM App</a>
+        <a href="/live" class="nav-pill">Live Board</a>
+        <a href="/analytics" class="nav-pill active" aria-current="page">Analytics</a>
+      </nav>
+    </div>
+
+    <div id="analytics-content" aria-live="polite">
+      <div class="card skeleton-card"><div class="skel skel-lg"></div><div class="skel skel-sm"></div></div>
+    </div>
+  </main>
+
+  <script src="/static/analytics.js"></script>
+</body>
+</html>
