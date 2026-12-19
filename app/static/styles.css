@@ -2387,6 +2387,36 @@ summary:focus-visible,
   border-bottom: none;
 }
 
+/* ---- v1.4 Analytics Editorial Refinements ---- */
+.kp-hero-sentence {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--kp-ink);
+  font-weight: 500;
+}
+
+.kp-spark-gap {
+  margin-top: 10px;
+}
+
+.kp-shade-ochre {
+  background: var(--kp-ochre-bg);
+  color: var(--kp-ochre);
+  font-weight: 600;
+}
+
+.kp-shade-olive {
+  background: var(--kp-olive-bg);
+  color: var(--kp-olive);
+  font-weight: 600;
+}
+
+.kp-th-hint {
+  border-bottom: 1px dotted var(--kp-muted);
+  cursor: help;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kp-seg-btn, .kp-btn-quiet, .kp-btn-primary { transition: none !important; transform: none !important; }
 }

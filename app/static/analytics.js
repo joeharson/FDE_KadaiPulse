@@ -1,12 +1,14 @@
-/* Analytics 2.0 — tabbed inline SVG charts, tooltips, table toggles, URL-hash filters. */
+/* KadaiPulse Analytics — editorial inline SVG charts, single accent + warm greys,
+ * direct labels, plain-language tooltips, table-view toggles, URL-hash filters.
+ */
 (function () {
   "use strict";
 
   const TYPE_COLORS = {
-    "General Trade": "#1d4ed8",
-    "Mobile Specialist": "#0f766e",
-    "Multi-Yard": "#b45309",
-    "Premium Reseller": "#7c3aed",
+    "General Trade": "#9a3412",
+    "Mobile Specialist": "#6b6156",
+    "Multi-Yard": "#a89f92",
+    "Premium Reseller": "#cdc4b7",
   };
 
   const state = {
@@ -16,7 +18,6 @@
     bdm: "",
     from_month: "",
     to_month: "",
-    filtersReady: false,
     sortKey: "revenue_rs_in_view",
     sortDir: "desc",
     tableToggles: {},
@@ -42,13 +43,10 @@
   const decodeToken = (v, list) => {
     const clean = String(v || "").replace(/[^a-zA-Z0-9-]/g, "");
     if (!clean) return "";
-    const exact = (list || []).find((x) => encodeToken(x) === clean || x === clean);
-    return exact || "";
+    return (list || []).find((x) => encodeToken(x) === clean || x === clean) || "";
   };
 
-  function inrCr(v) {
-    return `Rs ${(Number(v || 0) / 1e7).toFixed(2)} Cr`;
-  }
+  const inrCr = (v) => `Rs ${(Number(v || 0) / 1e7).toFixed(2)} Cr`;
   function inrShort(v) {
     const n = Number(v || 0);
     if (n === 0) return "Rs 0";
@@ -59,9 +57,8 @@
 
   function readHash() {
     const raw = (window.location.hash || "").replace(/^#/, "");
-    const parts = raw ? raw.split("&") : [];
     const map = {};
-    parts.forEach((p) => {
+    (raw ? raw.split("&") : []).forEach((p) => {
       const [k, v] = p.split("=");
       if (k && v) map[k.replace(/[^a-zA-Z0-9-]/g, "")] = v.replace(/[^a-zA-Z0-9-]/g, "");
     });
@@ -113,11 +110,11 @@
     });
   }
 
-  function renderSparkSvg(vals, color) {
+  function renderSparkSvg(vals, highlightLast = true) {
     if (!vals.length) return "";
     const maxV = Math.max(1, ...vals);
     const minV = Math.min(0, ...vals);
-    const W = 120, H = 28, pad = 2;
+    const W = 140, H = 30, pad = 3;
     const pts = vals
       .map((v, i) => {
         const x = vals.length === 1 ? W / 2 : pad + (i / (vals.length - 1)) * (W - pad * 2);
@@ -125,12 +122,17 @@
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(" ");
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="28" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
+    const lx = vals.length === 1 ? W / 2 : W - pad;
+    const ly = H - pad - ((vals[vals.length - 1] - minV) / Math.max(1, maxV - minV)) * (H - pad * 2);
+    return `<div class="kp-spark-gap"><svg viewBox="0 0 ${W} ${H}" width="100%" height="30" aria-hidden="true">
+      <polyline fill="none" stroke="var(--kp-muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+      ${highlightLast ? `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.2" fill="var(--kp-accent)"/>` : ""}
+    </svg></div>`;
   }
 
-  function renderTableToggleBtn(id, label) {
+  function renderTableToggleBtn(id) {
     const on = !!state.tableToggles[id];
-    return `<button type="button" class="chip" data-toggle-table="${id}" aria-pressed="${on ? "true" : "false"}">${on ? "Chart view" : label || "Table view"}</button>`;
+    return `<button type="button" class="kp-btn-quiet" data-toggle-table="${id}" aria-pressed="${on ? "true" : "false"}">${on ? "Chart view" : "Table view"}</button>`;
   }
 
   function renderOverview(d) {
@@ -139,31 +141,34 @@
     const revSeries = st.map((r) => r.total);
     const actSeries = st.map((r) => r.active_outlets);
     const unitSeries = st.map((r) => r.units);
+    const chgTxt = k.active_change_pct == null ? "" : ` (${k.active_change_pct}%)`;
+
+    const headline = `<p class="kp-hero-sentence">Active shops moved from <strong>${k.active_first_month}</strong> (${esc(k.active_first_month_label)}) to <strong>${k.active_latest_month}</strong> (${esc(k.active_latest_month_label)})${chgTxt}, while <strong>${k.top20_share_pct}%</strong> of revenue concentrated in the top 20%.</p>`;
 
     const kpiHtml = `
-      <section class="kpi-grid-4" aria-label="Headline KPIs">
+      <section class="kpi-grid-4" aria-label="Headline numbers">
         <div class="card" style="margin:0;">
           <span class="kpi-label">Revenue in window</span>
-          <div class="kpi-val" id="kpi-rev">${inrCr(k.total_revenue_rs)}</div>
-          <div class="muted">${k.rev_mom_pct == null ? "—" : `${k.rev_mom_pct >= 0 ? "+" : ""}${k.rev_mom_pct}% MoM`}</div>
-          ${renderSparkSvg(revSeries, "#1d4ed8")}
+          <div class="kpi-val tabular" id="kpi-rev">${inrCr(k.total_revenue_rs)}</div>
+          <div class="muted tabular">${k.rev_mom_pct == null ? "—" : `${k.rev_mom_pct >= 0 ? "+" : ""}${k.rev_mom_pct}% vs prev month`}</div>
+          ${renderSparkSvg(revSeries)}
         </div>
         <div class="card" style="margin:0;">
-          <span class="kpi-label">Active outlets (${esc(k.active_latest_month_label)})</span>
-          <div class="kpi-val" id="kpi-act">${k.active_latest_month}</div>
-          <div class="muted">${esc(k.active_first_month_label)}: ${k.active_first_month} (${k.active_change_pct == null ? "—" : `${k.active_change_pct}%`})</div>
-          ${renderSparkSvg(actSeries, "#0f766e")}
+          <span class="kpi-label">Active shops (${esc(k.active_latest_month_label)})</span>
+          <div class="kpi-val tabular" id="kpi-act">${k.active_latest_month}</div>
+          <div class="muted tabular">${esc(k.active_first_month_label)}: ${k.active_first_month}${chgTxt}</div>
+          ${renderSparkSvg(actSeries)}
         </div>
         <div class="card" style="margin:0;">
           <span class="kpi-label">Top 20% share (${k.top20_n} shops)</span>
-          <div class="kpi-val">${k.top20_share_pct}%</div>
-          <div class="muted">Top 10% (${k.top10_n}): ${k.top10_share_pct}%</div>
+          <div class="kpi-val tabular">${k.top20_share_pct}%</div>
+          <div class="muted tabular">Top 10% (${k.top10_n}): ${k.top10_share_pct}%</div>
         </div>
         <div class="card" style="margin:0;">
-          <span class="kpi-label">Units sold</span>
-          <div class="kpi-val" id="kpi-units">${Number(k.units_total).toLocaleString("en-IN")}</div>
-          <div class="muted">${k.billed_outlets} billed / ${k.total_outlets} outlets</div>
-          ${renderSparkSvg(unitSeries, "#7c3aed")}
+          <span class="kpi-label">Units billed</span>
+          <div class="kpi-val tabular" id="kpi-units">${Number(k.units_total).toLocaleString("en-IN")}</div>
+          <div class="muted tabular">${k.billed_outlets} billed of ${k.total_outlets} shops</div>
+          ${renderSparkSvg(unitSeries)}
         </div>
       </section>`;
 
@@ -172,72 +177,79 @@
     if (showStackTable) {
       stackBody = `<div class="table-scroll" tabindex="0" role="region" aria-label="Revenue by month and type table">
         <table class="data-table"><thead><tr><th>Month</th><th>Total</th><th>Active</th>${d.types.map((t) => `<th>${esc(t)}</th>`).join("")}</tr></thead>
-        <tbody>${st.map((r) => `<tr><td>${esc(r.month)}</td><td>${inrCr(r.total)}</td><td>${r.active_outlets}</td>${d.types.map((t) => `<td>${inrShort(r.by_type[t] || 0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        <tbody>${st.map((r) => `<tr><td>${esc(r.month)}</td><td class="tabular">${inrCr(r.total)}</td><td class="tabular">${r.active_outlets}</td>${d.types.map((t) => `<td class="tabular">${inrShort(r.by_type[t] || 0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else {
-      const W = 680, H = 260, pL = 58, pR = 16, pT = 18, pB = 34;
+      const W = 680, H = 270, pL = 54, pR = 18, pT = 26, pB = 34;
       const pw = W - pL - pR, ph = H - pT - pB;
       const maxT = Math.max(1, ...st.map((r) => r.total));
       const step = pw / Math.max(1, st.length);
-      const bw = Math.min(68, step * 0.62);
+      const bw = Math.min(68, step * 0.58);
       const bars = st
         .map((r, i) => {
           const cx = pL + step * (i + 0.5);
           let yCur = pT + ph;
+          const isLast = i === st.length - 1;
           const segs = d.types
-            .map((t) => {
+            .map((t, ti) => {
               const v = Number(r.by_type[t] || 0);
               const h = (v / maxT) * ph;
               yCur -= h;
               if (h <= 0.5) return "";
-              return `<rect x="${(cx - bw / 2).toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${TYPE_COLORS[t] || "#475569"}" tabindex="0" data-tip-target="tip-stack" data-tip="${esc(r.month)} · ${esc(t)}: ${inrCr(v)} (total ${inrCr(r.total)}, ${r.active_outlets} active)"/>`;
+              const fill = isLast && ti === 0 ? "var(--kp-accent)" : TYPE_COLORS[t] || "#8d8274";
+              const op = isLast ? "1" : (0.95 - ti * 0.14).toFixed(2);
+              return `<rect x="${(cx - bw / 2).toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}" fill-opacity="${op}" tabindex="0" data-tip-target="tip-stack" data-tip="${esc(r.month)} · ${esc(t)}: ${inrCr(v)} (total ${inrCr(r.total)}, ${r.active_outlets} active)"/>`;
             })
             .join("");
-          return `${segs}<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" class="svg-axis-muted">${esc(r.month)}</text>`;
+          const topY = pT + ph - (r.total / maxT) * ph - 6;
+          return `${segs}
+            <text x="${cx.toFixed(1)}" y="${Math.max(12, topY).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="${isLast ? "700" : "500"}" class="svg-axis-ink">${(r.total / 1e7).toFixed(1)}Cr</text>
+            <text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" class="svg-axis-muted">${esc(r.month)}</text>`;
         })
         .join("");
       const ticks = [0, 0.5, 1].map((t) => {
         const y = pT + ph - ph * t;
-        return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" class="svg-grid-line" stroke-width="1"/>
-                <text x="${pL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${((maxT * t) / 1e7).toFixed(1)}Cr</text>`;
+        return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" class="svg-grid-line" stroke-width="1"/>`;
       }).join("");
       stackBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Monthly revenue stacked by outlet type">${ticks}${bars}</svg></div>
-        <div id="tip-stack" class="svg-tooltip" role="status">Hover or focus any bar segment for exact figures.</div>
-        <p class="legend-note">${d.types.map((t) => `<span class="dot" style="background:${TYPE_COLORS[t] || "#475569"};"></span>${esc(t)} &nbsp;`).join("")}</p>`;
+        <div id="tip-stack" class="svg-tooltip" role="status">Hover or focus any bar segment. Darkest base segment = General Trade (latest month highlighted in terracotta).</div>`;
     }
 
     const showParetoTable = !!state.tableToggles.pareto;
     let paretoBody = "";
     if (showParetoTable) {
       paretoBody = `<div class="table-scroll" tabindex="0" role="region" aria-label="Pareto cumulative concentration table">
-        <table class="data-table"><thead><tr><th>Outlet rank</th><th>% of billed outlets</th><th>Cumulative % revenue</th></tr></thead>
-        <tbody>${d.pareto.map((p) => `<tr><td>${p.rank}</td><td>${p.outlet_pct}%</td><td>${p.revenue_pct}%</td></tr>`).join("")}</tbody></table></div>`;
+        <table class="data-table"><thead><tr><th>Outlet rank</th><th>% of billed shops</th><th>Cumulative % revenue</th></tr></thead>
+        <tbody>${d.pareto.map((p) => `<tr><td class="tabular">${p.rank}</td><td class="tabular">${p.outlet_pct}%</td><td class="tabular">${p.revenue_pct}%</td></tr>`).join("")}</tbody></table></div>`;
     } else {
-      const W = 680, H = 230, pL = 50, pR = 20, pT = 18, pB = 34;
+      const W = 680, H = 230, pL = 50, pR = 24, pT = 22, pB = 34;
       const pw = W - pL - pR, ph = H - pT - pB;
       const sx = (x) => pL + (x / 100) * pw;
       const sy = (y) => pT + ph - (y / 100) * ph;
       const linePts = d.pareto.map((p) => `${sx(p.outlet_pct).toFixed(1)},${sy(p.revenue_pct).toFixed(1)}`).join(" ");
-      const dots = d.pareto.map((p) => `<circle cx="${sx(p.outlet_pct).toFixed(1)}" cy="${sy(p.revenue_pct).toFixed(1)}" r="4" fill="#2563eb" tabindex="0" data-tip-target="tip-pareto" data-tip="Top ${p.outlet_pct}% (${p.rank} outlets) = ${p.revenue_pct}% of revenue"/>`).join("");
-      const ticks = [0, 25, 50, 75, 100].map((v) => `<line x1="${pL}" y1="${sy(v).toFixed(1)}" x2="${W - pR}" y2="${sy(v).toFixed(1)}" class="svg-grid-line" stroke-width="1"/><text x="${pL - 6}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${v}%</text>`).join("");
+      const p20 = d.pareto.find((p) => p.outlet_pct >= 19.5 && p.outlet_pct <= 20.5) || { outlet_pct: 20, revenue_pct: k.top20_share_pct };
+      const dots = d.pareto.map((p) => `<circle cx="${sx(p.outlet_pct).toFixed(1)}" cy="${sy(p.revenue_pct).toFixed(1)}" r="3.6" fill="var(--kp-muted)" tabindex="0" data-tip-target="tip-pareto" data-tip="Top ${p.outlet_pct}% (${p.rank} outlets) = ${p.revenue_pct}% of revenue"/>`).join("");
+      const ticks = [0, 50, 100].map((v) => `<line x1="${pL}" y1="${sy(v).toFixed(1)}" x2="${W - pR}" y2="${sy(v).toFixed(1)}" class="svg-grid-line" stroke-width="1"/><text x="${pL - 6}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${v}%</text>`).join("");
       paretoBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Pareto revenue concentration curve">${ticks}
-        <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(100)}" y2="${sy(100)}" stroke="#94a3b8" stroke-dasharray="5 4" stroke-width="1.5"/>
-        <polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${linePts}"/>${dots}
-        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" class="svg-axis-muted">% of billed outlets (ranked high → low)</text></svg></div>
-        <div id="tip-pareto" class="svg-tooltip" role="status">Top 20% (${k.top20_n} billed shops) drive ${k.top20_share_pct}% of revenue.</div>`;
+        <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(100)}" y2="${sy(100)}" class="svg-grid-line" stroke-dasharray="5 4" stroke-width="1.5"/>
+        <polyline fill="none" stroke="var(--kp-muted)" stroke-width="2.2" points="${linePts}"/>${dots}
+        <circle cx="${sx(p20.outlet_pct).toFixed(1)}" cy="${sy(k.top20_share_pct).toFixed(1)}" r="6" fill="var(--kp-accent)"/>
+        <text x="${(sx(p20.outlet_pct) + 10).toFixed(1)}" y="${(sy(k.top20_share_pct) - 6).toFixed(1)}" font-size="11" font-weight="700" class="svg-axis-ink">Top 20% = ${k.top20_share_pct}%</text>
+        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" class="svg-axis-muted">% of billed shops (ranked high → low)</text></svg></div>
+        <div id="tip-pareto" class="svg-tooltip" role="status">Top ${k.top20_n} shops (20%) generate ${k.top20_share_pct}% of billing.</div>`;
     }
 
-    elContent.innerHTML = `${kpiHtml}
+    elContent.innerHTML = `${headline}${kpiHtml}
       <section class="card" aria-labelledby="h-stack">
-        <div class="inline-wrap"><h2 id="h-stack" class="panel-title" style="margin:0;">Revenue by Month Stacked by Type</h2>${renderTableToggleBtn("stack")}</div>
-        <p class="sowhat"><strong>So what:</strong> Active outlets fell sharply while total revenue held steadier — revenue concentrated into fewer larger shops.</p>
+        <div class="inline-wrap"><h2 id="h-stack" class="panel-title" style="margin:0;">Revenue by month (stacked by type)</h2>${renderTableToggleBtn("stack")}</div>
+        <p class="sowhat"><strong>So what:</strong> Fewer shops billed in recent months, so keeping core accounts active protects total volume.</p>
         ${stackBody}
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> Positive-unit rows from <code>data/clean/billing_clean.csv</code>. Billing only — no invoice-aging or receivables ledger.</p>
+        <p class="caveat">Source: positive-unit rows in <code>billing_clean.csv</code>. Billing only — no receivables ledger.</p>
       </section>
       <section class="card" aria-labelledby="h-pareto">
-        <div class="inline-wrap"><h2 id="h-pareto" class="panel-title" style="margin:0;">Pareto / Concentration Curve</h2>${renderTableToggleBtn("pareto")}</div>
-        <p class="sowhat"><strong>So what:</strong> Protecting the top 20% of billing shops safeguards most of territory revenue.</p>
+        <div class="inline-wrap"><h2 id="h-pareto" class="panel-title" style="margin:0;">Revenue concentration</h2>${renderTableToggleBtn("pareto")}</div>
+        <p class="sowhat"><strong>So what:</strong> Losing even a few top-tier shops hurts more than losing dozens of occasional buyers.</p>
         ${paretoBody}
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> Computed from filtered positive-unit rows in <code>billing_clean.csv</code>.</p>
+        <p class="caveat">Source: filtered positive-unit rows in <code>billing_clean.csv</code>.</p>
       </section>`;
 
     if (window.CC_UI) {
@@ -249,18 +261,20 @@
   function renderOutlets(d) {
     const cNb = d.correlations.all_nonburst;
     const cRaw = d.correlations.all_raw;
-    const cBill = d.correlations.billed_nonburst;
     const med = d.quadrant_medians;
+    const ret = d.retention;
+    const lastRet = ret.series[ret.series.length - 1] || { month: "", retained_count: 0, retained_pct: 0 };
+
+    const headline = `<p class="kp-hero-sentence">Logged visits show almost no link to revenue (<strong>r = ${cNb.pearson_r.toFixed(4)}</strong>, old log (not verified)) — highlighted dots are high-value shops visited less than median.</p>`;
 
     const showScatterTable = !!state.tableToggles.scatter;
     let scatterBody = "";
     if (showScatterTable) {
       scatterBody = `<div class="table-scroll" tabindex="0" role="region" aria-label="Outlets visits vs revenue table">
         <table class="data-table"><thead><tr><th>Outlet</th><th>Town</th><th>Type</th><th>Visits (90d, old log)</th><th>Revenue</th><th>Score</th></tr></thead>
-        <tbody>${d.scatter.slice(0, 120).map((p) => `<tr><td><a href="/?outlet=${encodeURIComponent(p.outlet_code)}">${esc(p.outlet_code)}</a> ${esc(p.outlet_name)}</td><td>${esc(p.town)}</td><td>${esc(p.type)}</td><td>${p.visits_nonburst_90d}</td><td>${inrShort(p.total_value_6m)}</td><td>${p.priority_score.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>
-        <p class="muted">Showing first ${Math.min(120, d.scatter.length)} of ${d.scatter.length} outlets (use Export CSV for all rows).</p>`;
+        <tbody>${d.scatter.slice(0, 120).map((p) => `<tr><td><a href="/?outlet=${encodeURIComponent(p.outlet_code)}">${esc(p.outlet_code)}</a> ${esc(p.outlet_name)}</td><td>${esc(p.town)}</td><td>${esc(p.type)}</td><td class="tabular">${p.visits_nonburst_90d}</td><td class="tabular">${inrShort(p.total_value_6m)}</td><td class="tabular">${p.priority_score.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
     } else {
-      const W = 680, H = 290, pL = 62, pR = 18, pT = 18, pB = 42;
+      const W = 680, H = 290, pL = 56, pR = 20, pT = 20, pB = 40;
       const pw = W - pL - pR, ph = H - pT - pB;
       const maxX = Math.max(1, ...d.scatter.map((p) => p.visits_nonburst_90d));
       const maxY = Math.max(1, ...d.scatter.map((p) => p.total_value_6m));
@@ -270,61 +284,60 @@
       const qy = sy(Math.min(maxY, med.value_median_rs));
       const dots = d.scatter
         .map((p) => {
-          const col = p.total_value_6m === 0 ? "#64748b" : p.visits_nonburst_90d <= med.visits_nonburst_median && p.total_value_6m >= med.value_median_rs ? "#b91c1c" : "#2563eb";
+          const isHot = p.total_value_6m >= med.value_median_rs && p.visits_nonburst_90d <= med.visits_nonburst_median && p.total_value_6m > 0;
+          const col = isHot ? "var(--kp-accent)" : p.total_value_6m === 0 ? "#a89f92" : "#6b6156";
+          const op = isHot ? "0.88" : "0.52";
           return `<a href="/?outlet=${encodeURIComponent(p.outlet_code)}" aria-label="${esc(p.outlet_code)} ${esc(p.outlet_name)}: ${p.visits_nonburst_90d} visits, ${inrCr(p.total_value_6m)}">
-            <circle cx="${sx(p.visits_nonburst_90d).toFixed(1)}" cy="${sy(p.total_value_6m).toFixed(1)}" r="3.6" fill="${col}" fill-opacity="0.72" tabindex="0" data-tip-target="tip-scatter" data-tip="${esc(p.outlet_code)} ${esc(p.outlet_name)} (${esc(p.town)}): ${p.visits_nonburst_90d} non-burst visits (old log), ${inrCr(p.total_value_6m)} — click to open"/>
+            <circle cx="${sx(p.visits_nonburst_90d).toFixed(1)}" cy="${sy(p.total_value_6m).toFixed(1)}" r="${isHot ? "4.1" : "3.2"}" fill="${col}" fill-opacity="${op}" tabindex="0" data-tip-target="tip-scatter" data-tip="${esc(p.outlet_code)} ${esc(p.outlet_name)} (${esc(p.town)}): ${p.visits_nonburst_90d} visits (old log), ${inrCr(p.total_value_6m)} — click to open"/>
           </a>`;
         })
         .join("");
       const ticks = [0, 0.5, 1].map((t) => `<line x1="${pL}" y1="${sy(maxY * t).toFixed(1)}" x2="${W - pR}" y2="${sy(maxY * t).toFixed(1)}" class="svg-grid-line" stroke-width="1"/><text x="${pL - 6}" y="${(sy(maxY * t) + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${(maxY * t / 1e7).toFixed(1)}Cr</text>`).join("");
       scatterBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Visits versus revenue quadrant scatter chart">${ticks}
-        <line x1="${qx.toFixed(1)}" y1="${pT}" x2="${qx.toFixed(1)}" y2="${pT + ph}" stroke="#d97706" stroke-dasharray="4 4" stroke-width="1.5"/>
-        <line x1="${pL}" y1="${qy.toFixed(1)}" x2="${W - pR}" y2="${qy.toFixed(1)}" stroke="#d97706" stroke-dasharray="4 4" stroke-width="1.5"/>
+        <line x1="${qx.toFixed(1)}" y1="${pT}" x2="${qx.toFixed(1)}" y2="${pT + ph}" stroke="var(--kp-ochre)" stroke-dasharray="4 4" stroke-width="1.3"/>
+        <line x1="${pL}" y1="${qy.toFixed(1)}" x2="${W - pR}" y2="${qy.toFixed(1)}" stroke="var(--kp-ochre)" stroke-dasharray="4 4" stroke-width="1.3"/>
+        <text x="${pL + 8}" y="${pT + 14}" font-size="10" font-weight="700" fill="var(--kp-accent-text)">High value · fewer visits</text>
         ${dots}
-        <text x="${pL + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" class="svg-axis-ink">Non-burst visits (90d, old log (not verified))</text></svg></div>
-        <div id="tip-scatter" class="svg-tooltip" role="status">Hover, focus, or click any dot to inspect and jump to the outlet brief. Red = above-median value, below-median visits.</div>`;
+        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" class="svg-axis-muted">Visits in 90d, excl. 260 burst rows (old log (not verified))</text></svg></div>
+        <div id="tip-scatter" class="svg-tooltip" role="status">Click any dot to jump directly to that shop's brief. All raw: r = ${cRaw.pearson_r.toFixed(4)}, rho = ${cRaw.spearman_rho.toFixed(4)}.</div>`;
     }
 
-    const ret = d.retention;
     const showRetTable = !!state.tableToggles.retention;
     let retBody = "";
     if (showRetTable) {
       retBody = `<div class="table-scroll" tabindex="0" role="region" aria-label="Cohort retention table">
         <table class="data-table"><thead><tr><th>Month</th><th>Retained shops</th><th>% of ${esc(ret.cohort_month)} cohort (${ret.cohort_size})</th></tr></thead>
-        <tbody>${ret.series.map((s) => `<tr><td>${esc(s.month)}</td><td>${s.retained_count}</td><td>${s.retained_pct}%</td></tr>`).join("")}</tbody></table></div>`;
+        <tbody>${ret.series.map((s) => `<tr><td>${esc(s.month)}</td><td class="tabular">${s.retained_count}</td><td class="tabular">${s.retained_pct}%</td></tr>`).join("")}</tbody></table></div>`;
     } else {
-      const W = 680, H = 220, pL = 50, pR = 20, pT = 18, pB = 34;
+      const W = 680, H = 220, pL = 50, pR = 26, pT = 22, pB = 34;
       const pw = W - pL - pR, ph = H - pT - pB;
       const step = ret.series.length > 1 ? pw / (ret.series.length - 1) : 0;
       const pts = ret.series.map((s, i) => `${(pL + step * i).toFixed(1)},${(pT + ph - (s.retained_pct / 100) * ph).toFixed(1)}`).join(" ");
       const dots = ret.series.map((s, i) => {
         const cx = pL + step * i;
         const cy = pT + ph - (s.retained_pct / 100) * ph;
-        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#0f766e" tabindex="0" data-tip-target="tip-ret" data-tip="${esc(s.month)}: ${s.retained_count}/${ret.cohort_size} (${s.retained_pct}%) of ${esc(ret.cohort_month)} cohort still billing"/>
+        const isEnd = i === 0 || i === ret.series.length - 1;
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isEnd ? "5" : "4"}" fill="${isEnd ? "var(--kp-accent)" : "var(--kp-muted)"}" tabindex="0" data-tip-target="tip-ret" data-tip="${esc(s.month)}: ${s.retained_count}/${ret.cohort_size} (${s.retained_pct}%) still billing"/>
+                ${isEnd ? `<text x="${cx.toFixed(1)}" y="${(cy - 10).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" class="svg-axis-ink">${s.retained_pct}%</text>` : ""}
                 <text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" class="svg-axis-muted">${esc(s.month)}</text>`;
       }).join("");
       const ticks = [0, 50, 100].map((v) => `<line x1="${pL}" y1="${(pT + ph - (v / 100) * ph).toFixed(1)}" x2="${W - pR}" y2="${(pT + ph - (v / 100) * ph).toFixed(1)}" class="svg-grid-line" stroke-width="1"/><text x="${pL - 6}" y="${(pT + ph - (v / 100) * ph + 4).toFixed(1)}" text-anchor="end" font-size="11" class="svg-axis-muted">${v}%</text>`).join("");
-      retBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Retention curve of first-month billing cohort">${ticks}<polyline fill="none" stroke="#0f766e" stroke-width="3" points="${pts}"/>${dots}</svg></div>
-        <div id="tip-ret" class="svg-tooltip" role="status">Cohort: ${ret.cohort_size} outlets active in ${esc(ret.cohort_month)}.</div>`;
+      retBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Retention curve of first-month billing cohort">${ticks}<polyline fill="none" stroke="var(--kp-muted)" stroke-width="2.5" points="${pts}"/>${dots}</svg></div>
+        <div id="tip-ret" class="svg-tooltip" role="status">${ret.cohort_size} shops billed in ${esc(ret.cohort_month)}; ${lastRet.retained_count} (${lastRet.retained_pct}%) still billed in ${esc(lastRet.month)}.</div>`;
     }
 
-    elContent.innerHTML = `
-      <section class="card" aria-labelledby="h-qscatter">
-        <div class="inline-wrap"><h2 id="h-qscatter" class="panel-title" style="margin:0;">Visits vs Value Quadrant Scatter <span class="pill pill-amber">old log (not verified)</span></h2>${renderTableToggleBtn("scatter")}</div>
-        <p class="sowhat"><strong>So what:</strong> Visit effort shows ~0 correlation with revenue — coaching should steer time toward under-covered high-value shops.</p>
-        <div class="corr-strip">
-          <span class="pill pill-slate">All ${cNb.n} (excl. bursts): r = ${cNb.pearson_r.toFixed(4)}, rho = ${cNb.spearman_rho.toFixed(4)}</span>
-          <span class="pill pill-slate">All ${cRaw.n} (raw): r = ${cRaw.pearson_r.toFixed(4)}, rho = ${cRaw.spearman_rho.toFixed(4)}</span>
-          <span class="pill pill-slate">Billed ${cBill.n} (excl. bursts): r = ${cBill.pearson_r.toFixed(4)}, rho = ${cBill.spearman_rho.toFixed(4)}</span>
-        </div>
+    elContent.innerHTML = `${headline}
+      <section class="card">
+        <div class="inline-wrap"><h2 class="panel-title" style="margin:0;">Visits vs value <span class="kp-badge kp-badge-ochre">old log (not verified)</span></h2>${renderTableToggleBtn("scatter")}</div>
+        <p class="sowhat"><strong>So what:</strong> Steer coaching time to terracotta-highlighted shops — big accounts receiving fewer visits.</p>
         ${scatterBody}
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> <code>outlet_features.csv</code> + <code>billing_clean.csv</code>. Dashed crosshair marks billed-outlet medians (${med.visits_nonburst_median} visits, ${inrShort(med.value_median_rs)}). Historical visits are old log (not verified).</p>
+        <p class="caveat">Source: <code>outlet_features.csv</code> + <code>billing_clean.csv</code>. Crosshair = billed medians (${med.visits_nonburst_median} visits, ${inrShort(med.value_median_rs)}).</p>
       </section>
-      <section class="card" aria-labelledby="h-ret">
-        <div class="inline-wrap"><h2 id="h-ret" class="panel-title" style="margin:0;">Cohort Retention (${esc(ret.cohort_month)} Billing Cohort)</h2>${renderTableToggleBtn("retention")}</div>
-        <p class="sowhat"><strong>So what:</strong> Early re-engagement matters — shops that drop off rarely return without an active counter conversation.</p>
+      <section class="card">
+        <div class="inline-wrap"><h2 class="panel-title" style="margin:0;">${esc(ret.cohort_month)} billing cohort retention</h2>${renderTableToggleBtn("retention")}</div>
+        <p class="sowhat"><strong>So what:</strong> Once a shop skips a month, bringing them back takes a direct counter visit.</p>
         ${retBody}
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> Positive-unit billing rows in <code>billing_clean.csv</code>; measures same-outlet repeat billing from the first month in the selected window.</p>
+        <p class="caveat">Source: positive-unit rows in <code>billing_clean.csv</code>.</p>
       </section>`;
   }
 
@@ -337,7 +350,9 @@
       return (Number(av || 0) - Number(bv || 0)) * dir;
     });
     const maxRev = Math.max(1, ...rows.map((r) => r.revenue_rs_in_view));
-    const sortHdr = (k, lbl) => `<th aria-sort="${state.sortKey === k ? (state.sortDir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="sort-btn" data-sort="${k}">${lbl}${state.sortKey === k ? (state.sortDir === "asc" ? " ↑" : " ↓") : ""}</button></th>`;
+    const sortHdr = (k, lbl, tip) => `<th aria-sort="${state.sortKey === k ? (state.sortDir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="sort-btn" data-sort="${k}" title="${esc(tip || lbl)}"><span class="${tip ? "kp-th-hint" : ""}">${lbl}</span>${state.sortKey === k ? (state.sortDir === "asc" ? " ↑" : " ↓") : ""}</button></th>`;
+
+    const headline = `<p class="kp-hero-sentence">These patterns help plan supportive ride-alongs and coaching conversations — <strong>never</strong> for blaming reps.</p>`;
 
     const hm = d.heatmap;
     const showHmTable = !!state.tableToggles.heatmap;
@@ -345,7 +360,7 @@
     if (showHmTable) {
       hmBody = `<div class="table-scroll" tabindex="0" role="region" aria-label="Weekday by hour visit counts table">
         <table class="data-table"><thead><tr><th>Day</th>${hm.hours.map((h) => `<th>${h}h</th>`).join("")}</tr></thead>
-        <tbody>${hm.weekdays.map((wd, wi) => `<tr><th>${wd}</th>${hm.grid[wi].map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        <tbody>${hm.weekdays.map((wd, wi) => `<tr><th>${wd}</th>${hm.grid[wi].map((v) => `<td class="tabular">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else {
       const cw = 22, ch = 22, pL = 40, pT = 18;
       const W = pL + 24 * cw + 8, H = pT + 7 * ch + 22;
@@ -355,7 +370,7 @@
           const rowCells = hm.grid[wi]
             .map((v, hi) => {
               const op = v === 0 ? 0.08 : 0.18 + 0.82 * (v / maxC);
-              const fill = v === 0 ? "#94a3b8" : "#2563eb";
+              const fill = v === 0 ? "#a89f92" : "var(--kp-accent)";
               return `<rect x="${pL + hi * cw}" y="${pT + wi * ch}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${fill}" fill-opacity="${op.toFixed(2)}" tabindex="0" data-tip-target="tip-hm" data-tip="${wd} ${String(hi).padStart(2, "0")}:00 — ${v} logged visit(s) (old log (not verified))"/>`;
             })
             .join("");
@@ -364,46 +379,46 @@
         .join("");
       const xLbls = [0, 6, 9, 12, 15, 18, 21, 23].map((h) => `<text x="${pL + h * cw + cw / 2 - 1}" y="${H - 6}" text-anchor="middle" font-size="10" class="svg-axis-muted">${h}h</text>`).join("");
       hmBody = `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" class="svg-chart" role="img" aria-label="Weekday by hour heatmap of old visit log">${cells}${xLbls}</svg></div>
-        <div id="tip-hm" class="svg-tooltip" role="status">${hm.total_rows} historical visit rows plotted (old log (not verified)). Hover or focus a cell for exact counts.</div>`;
+        <div id="tip-hm" class="svg-tooltip" role="status">${hm.total_rows} historical rows plotted (old log (not verified)). Hover or focus a square for count.</div>`;
     }
 
-    elContent.innerHTML = `
-      <section class="card" aria-labelledby="h-sc">
-        <h2 id="h-sc" class="panel-title">BDM Coaching Scorecard <span class="pill pill-amber">old log (not verified)</span></h2>
-        <p class="sowhat"><strong>So what:</strong> Use coverage and logging patterns to plan ride-alongs and coaching — not as accusations against reps.</p>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Sortable BDM scorecard table">
+    elContent.innerHTML = `${headline}
+      <section class="card">
+        <h2 class="panel-title">Coaching scorecard <span class="kp-badge kp-badge-ochre">old log (not verified)</span></h2>
+        <p class="sowhat"><strong>So what:</strong> Hover any column heading for a plain-language explanation; shaded cells mark coaching check-in points.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Sortable BDM coaching scorecard table">
           <table class="data-table">
             <thead><tr>
-              ${sortHdr("bdm_name", "BDM")}
-              ${sortHdr("revenue_rs_in_view", "Revenue")}
-              ${sortHdr("active_outlets_in_view", "Active")}
-              ${sortHdr("top20_visited_ge4_pct", "Top-20 ≥4x")}
-              ${sortHdr("exact_00_checkin_pct", ":00 spike")}
-              ${sortHdr("blank_duration_pct", "Blank dur")}
-              ${sortHdr("closed_ge20m_pct", "Closed ≥20m")}
+              ${sortHdr("bdm_name", "BDM", "Field representative and territory")}
+              ${sortHdr("revenue_rs_in_view", "Revenue", "Positive-unit billing inside active filters")}
+              ${sortHdr("active_outlets_in_view", "Active shops", "Shops with positive billing / total shops")}
+              ${sortHdr("top20_visited_ge4_pct", "Top-shop visits", "% of top-20% shops visited 4+ times in 90d (old log)")}
+              ${sortHdr("exact_00_checkin_pct", "Exact-hour times", "% logged at :00 minutes exactly — random is ~1.7% (old log)")}
+              ${sortHdr("blank_duration_pct", "Missing duration", "% of old-log rows with no duration saved")}
+              ${sortHdr("closed_ge20m_pct", "Long closed visits", "% of closed/unavailable visits claiming 20+ min (old log)")}
             </tr></thead>
             <tbody>${rows
               .map(
                 (r) => `<tr>
                   <td><strong>${esc(r.bdm_name)}</strong><br><span class="muted">${esc(r.bdm_code)} · ${esc(r.territory)}</span></td>
-                  <td>${inrCr(r.revenue_rs_in_view)}<span class="inline-bar-track"><span class="inline-bar-fill" style="width:${Math.round((r.revenue_rs_in_view / maxRev) * 100)}%;"></span></span></td>
-                  <td>${r.active_outlets_in_view}/${r.outlets_in_view}</td>
-                  <td>${r.top20_visited_ge4_pct.toFixed(1)}%</td>
-                  <td>${r.exact_00_checkin_pct.toFixed(1)}%</td>
-                  <td>${r.blank_duration_pct.toFixed(1)}%</td>
-                  <td>${r.closed_ge20m_pct.toFixed(1)}%</td>
+                  <td class="tabular">${inrCr(r.revenue_rs_in_view)}<span class="inline-bar-track"><span class="inline-bar-fill" style="width:${Math.round((r.revenue_rs_in_view / maxRev) * 100)}%;background:var(--kp-accent);"></span></span></td>
+                  <td class="tabular">${r.active_outlets_in_view}/${r.outlets_in_view}</td>
+                  <td class="tabular ${r.top20_visited_ge4_pct >= 85 ? "kp-shade-olive" : ""}">${r.top20_visited_ge4_pct.toFixed(1)}%</td>
+                  <td class="tabular ${r.exact_00_checkin_pct >= 8 ? "kp-shade-ochre" : ""}">${r.exact_00_checkin_pct.toFixed(1)}%</td>
+                  <td class="tabular">${r.blank_duration_pct.toFixed(1)}%</td>
+                  <td class="tabular ${r.closed_ge20m_pct >= 45 ? "kp-shade-ochre" : ""}">${r.closed_ge20m_pct.toFixed(1)}%</td>
                 </tr>`
               )
               .join("")}</tbody>
           </table>
         </div>
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> Revenue/active counts from <code>billing_clean.csv</code>; visit indicators from <code>bdm_quality.csv</code> (old log (not verified), May–Jul 2026). Flags are for coaching, not accusation.</p>
+        <p class="caveat">Source: <code>billing_clean.csv</code> + <code>bdm_quality.csv</code> (old log (not verified), May–Jul 2026). Flags are for coaching, not accusation.</p>
       </section>
-      <section class="card" aria-labelledby="h-hm">
-        <div class="inline-wrap"><h2 id="h-hm" class="panel-title" style="margin:0;">Weekday × Hour Heatmap <span class="pill pill-amber">old log (not verified)</span></h2>${renderTableToggleBtn("heatmap")}</div>
-        <p class="sowhat"><strong>So what:</strong> Spots off-hour or Sunday logging bursts to discuss during coaching check-ins.</p>
+      <section class="card">
+        <div class="inline-wrap"><h2 class="panel-title" style="margin:0;">When old visits were logged <span class="kp-badge kp-badge-ochre">old log (not verified)</span></h2>${renderTableToggleBtn("heatmap")}</div>
+        <p class="sowhat"><strong>So what:</strong> Filter by BDM above to spot Sunday or late-night batch entries for coaching discussion.</p>
         ${hmBody}
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> <code>data/clean/visits_clean.csv</code> (old log (not verified)). Filter by BDM above to inspect a single territory.</p>
+        <p class="caveat">Source: <code>visits_clean.csv</code> (old log (not verified)).</p>
       </section>`;
   }
 
@@ -412,7 +427,7 @@
     return items
       .map(
         (it) => `<div class="hbar-row">
-          <div class="hbar-label"><span>${esc(it.status)}</span><strong>${it.count}</strong></div>
+          <div class="hbar-label"><span>${esc(it.status)}</span><strong class="tabular">${it.count}</strong></div>
           <div class="hbar-track"><div class="hbar-fill" style="width:${Math.round((it.count / maxV) * 100)}%;background:${color};"></div></div>
         </div>`
       )
@@ -423,51 +438,52 @@
     const dr = d.duration_reliability;
     const dup = d.open_duplicates;
     const app = d.app_visits_summary;
+    const headline = `<p class="kp-hero-sentence">In the old log, closed/unavailable visits claimed 20+ min <strong>${dr.closed_ge20m_pct}%</strong> of the time — virtually identical to open visits (<strong>${dr.other_ge20m_pct}%</strong>).</p>`;
 
-    elContent.innerHTML = `
+    elContent.innerHTML = `${headline}
       <section class="kpi-grid-4" aria-label="Data trust metrics">
         <div class="card" style="margin:0;">
-          <span class="kpi-label">Closed/unavail ≥20m (old log)</span>
-          <div class="kpi-val">${dr.closed_ge20m_pct}%</div>
-          <div class="muted">${dr.closed_ge20m} / ${dr.closed_total} rows</div>
+          <span class="kpi-label">Long closed visits (old log)</span>
+          <div class="kpi-val tabular">${dr.closed_ge20m_pct}%</div>
+          <div class="muted tabular">${dr.closed_ge20m} / ${dr.closed_total} rows</div>
         </div>
         <div class="card" style="margin:0;">
-          <span class="kpi-label">Other visits ≥20m (old log)</span>
-          <div class="kpi-val">${dr.other_ge20m_pct}%</div>
-          <div class="muted">${dr.other_ge20m} / ${dr.other_total} rows</div>
+          <span class="kpi-label">Long other visits (old log)</span>
+          <div class="kpi-val tabular">${dr.other_ge20m_pct}%</div>
+          <div class="muted tabular">${dr.other_ge20m} / ${dr.other_total} rows</div>
         </div>
         <div class="card" style="margin:0;">
           <span class="kpi-label">Open duplicate pairs</span>
-          <div class="kpi-val">${dup.pair_count}</div>
-          <div class="muted">${dup.outlet_count} outlets kept separate</div>
+          <div class="kpi-val tabular">${dup.pair_count}</div>
+          <div class="muted">${dup.outlet_count} records kept separate</div>
         </div>
         <div class="card" style="margin:0;">
-          <span class="kpi-label">App-saved visits (live)</span>
-          <div class="kpi-val">${app.total_visits}</div>
-          <div class="muted">Excludes DEMO events</div>
+          <span class="kpi-label">New app visits (live)</span>
+          <div class="kpi-val tabular">${app.total_visits}</div>
+          <div class="muted">Sample replays excluded</div>
         </div>
       </section>
       <section class="card">
-        <h2 class="panel-title">App Trust &amp; Follow-Through <span class="pill pill-green">App-saved only</span></h2>
-        <p class="sowhat"><strong>So what:</strong> App-computed durations and honest check-in labels replace guessed numbers with verifiable coaching facts.</p>
+        <h2 class="panel-title">New app check-ins &amp; promise follow-through <span class="kp-badge kp-badge-olive">App-saved only</span></h2>
+        <p class="sowhat"><strong>So what:</strong> App-computed timers and honest location labels replace guesswork with trustworthy coaching facts.</p>
         ${
           app.total_visits === 0
-            ? `<div class="banner banner-slate" style="margin:0;">No app-saved visits match the current filters yet. Save visits in the BDM App to populate this panel (DEMO replay events are excluded).</div>`
+            ? `<div class="banner banner-slate" style="margin:0;">No app-saved visits match the active filters yet. Save visits in Beat to populate this panel (sample replays are excluded).</div>`
             : `<div class="analytics-two">
-                 <div><p class="section-label">Check-in status mix</p>${renderHBar(app.checkin_counts, "#166534")}</div>
-                 <div><p class="section-label">Promise follow-through (${app.promise_not_recorded} without prior chip)</p>${renderHBar(app.promise_counts, "#2563eb")}</div>
+                 <div><p class="section-label">Check-in status mix</p>${renderHBar(app.checkin_counts, "var(--kp-olive)")}</div>
+                 <div><p class="section-label">Promise follow-through (${app.promise_not_recorded} without prior chip)</p>${renderHBar(app.promise_counts, "var(--kp-accent)")}</div>
                </div>`
         }
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> SQLite <code>new_visits</code> only — completely separate from the old log (not verified).</p>
+        <p class="caveat">Source: SQLite <code>new_visits</code> only — separate from the old log (not verified).</p>
       </section>
       <section class="card">
-        <h2 class="panel-title">Open Duplicate / Nearby Pairs (${dup.pair_count} pairs)</h2>
-        <p class="sowhat"><strong>So what:</strong> Records are flagged, never merged — Finance must confirm split billing codes before retiring any ID.</p>
+        <h2 class="panel-title">Open duplicate / nearby pairs (${dup.pair_count} pairs)</h2>
+        <p class="sowhat"><strong>So what:</strong> Records stay flagged, never merged, until Finance confirms split billing codes.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Open duplicate pairs table">
           <table class="data-table"><thead><tr><th>Pair</th><th>Town</th><th>Distance</th><th>Rule</th></tr></thead>
-          <tbody>${dup.pairs.map((p) => `<tr><td><strong>${esc(p.pair)}</strong></td><td>${esc(p.town)}</td><td>${esc(p.distance_m)}</td><td>${esc(p.pair_type)}</td></tr>`).join("")}</tbody></table>
+          <tbody>${dup.pairs.map((p) => `<tr><td><strong>${esc(p.pair)}</strong></td><td>${esc(p.town)}</td><td class="tabular">${esc(p.distance_m)}</td><td>${esc(p.pair_type)}</td></tr>`).join("")}</tbody></table>
         </div>
-        <p class="caveat"><strong>Data source &amp; caveat:</strong> <code>shared_wall_pairs.csv</code> plus no-coordinate name+phone pair <code>OA0329 / OA0801</code>. Check-in confirms by outlet name/code, never owner name.</p>
+        <p class="caveat">Source: <code>shared_wall_pairs.csv</code> plus no-coordinate name+phone pair <code>OA0329 / OA0801</code>.</p>
       </section>`;
   }
 
@@ -498,47 +514,19 @@
     if (!res.ok) throw new Error("filters failed");
     const data = await res.json();
     const af = data.available_filters;
-    af.towns.forEach((t) => {
-      const o = document.createElement("option");
-      o.value = t;
-      o.textContent = t;
-      elTown.appendChild(o);
-    });
-    af.types.forEach((t) => {
-      const o = document.createElement("option");
-      o.value = t;
-      o.textContent = t;
-      elType.appendChild(o);
-    });
-    af.bdms.forEach((b) => {
-      const o = document.createElement("option");
-      o.value = b.bdm_code;
-      o.textContent = `${b.bdm_name} (${b.bdm_code})`;
-      elBdm.appendChild(o);
-    });
+    af.towns.forEach((t) => { const o = document.createElement("option"); o.value = t; o.textContent = t; elTown.appendChild(o); });
+    af.types.forEach((t) => { const o = document.createElement("option"); o.value = t; o.textContent = t; elType.appendChild(o); });
+    af.bdms.forEach((b) => { const o = document.createElement("option"); o.value = b.bdm_code; o.textContent = `${b.bdm_name} (${b.bdm_code})`; elBdm.appendChild(o); });
     af.months.forEach((m) => {
-      const o1 = document.createElement("option");
-      o1.value = m;
-      o1.textContent = m;
-      elFrom.appendChild(o1);
-      const o2 = document.createElement("option");
-      o2.value = m;
-      o2.textContent = m;
-      elTo.appendChild(o2);
+      const o1 = document.createElement("option"); o1.value = m; o1.textContent = m; elFrom.appendChild(o1);
+      const o2 = document.createElement("option"); o2.value = m; o2.textContent = m; elTo.appendChild(o2);
     });
-
     state.town = decodeToken(hashMap.town, af.towns);
     state.type = decodeToken(hashMap.type, af.types);
     state.bdm = decodeToken(hashMap.bdm, af.bdms.map((b) => b.bdm_code));
     state.from_month = decodeToken(hashMap.from, af.months) || af.months[0] || "";
     state.to_month = decodeToken(hashMap.to, af.months) || af.months[af.months.length - 1] || "";
-
-    elTown.value = state.town;
-    elType.value = state.type;
-    elBdm.value = state.bdm;
-    elFrom.value = state.from_month;
-    elTo.value = state.to_month;
-    state.filtersReady = true;
+    elTown.value = state.town; elType.value = state.type; elBdm.value = state.bdm; elFrom.value = state.from_month; elTo.value = state.to_month;
   }
 
   async function loadTab() {
@@ -546,9 +534,8 @@
     writeHash();
     elContent.innerHTML = `<div class="card skeleton-card"><div class="skel skel-lg"></div><div class="skel"></div><div class="skel skel-sm"></div></div>`;
     const q = queryString();
-    const url = `/api/analytics/${state.tab}${q ? "?" + q : ""}`;
     try {
-      const res = await fetch(url);
+      const res = await fetch(`/api/analytics/${state.tab}${q ? "?" + q : ""}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
       if (state.tab === "overview") renderOverview(d);
@@ -567,33 +554,18 @@
       loadTab();
     });
   });
-
-  [
-    [elTown, "town"],
-    [elType, "type"],
-    [elBdm, "bdm"],
-    [elFrom, "from_month"],
-    [elTo, "to_month"],
-  ].forEach(([el, key]) => {
+  [[elTown, "town"], [elType, "type"], [elBdm, "bdm"], [elFrom, "from_month"], [elTo, "to_month"]].forEach(([el, key]) => {
     el.addEventListener("change", () => {
       state[key] = el.value;
       if (state.from_month && state.to_month && state.from_month > state.to_month) {
-        if (key === "from_month") {
-          state.to_month = state.from_month;
-          elTo.value = state.to_month;
-        } else {
-          state.from_month = state.to_month;
-          elFrom.value = state.from_month;
-        }
+        if (key === "from_month") { state.to_month = state.from_month; elTo.value = state.to_month; }
+        else { state.from_month = state.to_month; elFrom.value = state.from_month; }
       }
       loadTab();
     });
   });
 
-  const hashMap = readHash();
-  initFilters(hashMap)
-    .then(loadTab)
-    .catch(() => {
-      elContent.innerHTML = `<div class="card"><p class="banner banner-red" style="margin:0;">Could not load analytics filters.</p></div>`;
-    });
+  initFilters(readHash()).then(loadTab).catch(() => {
+    elContent.innerHTML = `<div class="card"><p class="banner banner-red" style="margin:0;">Could not load analytics filters.</p></div>`;
+  });
 })();
