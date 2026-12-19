@@ -1,0 +1,153 @@
+{
+  "live_sse_check": {
+    "empty_state_shown": true,
+    "stream_badge": "Live connected (SSE)",
+    "live_rows_without_reload": 3,
+    "counts_text": "3 | Total | 1 | Verified | 1 | Ambiguous | 1 | Unverifiable | 2 | Done | 1 | Attempts | Rs 60,000 | Collected | 11 | Order units",
+    "console_errors": [],
+    "exceptions": []
+  },
+  "viewports": {
+    "360x640": {
+      "shots": [
+        {
+          "file": "qa_v12_screenshots/360x640_01_beat.png",
+          "scrollWidth": 360,
+          "innerWidth": 360,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/360x640_02_brief_map_rank.png",
+          "scrollWidth": 360,
+          "innerWidth": 360,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/360x640_03_live_board.png",
+          "scrollWidth": 360,
+          "innerWidth": 360,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/360x640_04_analytics.png",
+          "scrollWidth": 360,
+          "innerWidth": 360,
+          "overflow": false
+        }
+      ],
+      "overflows": 0,
+      "console_errors": [],
+      "exceptions": []
+    },
+    "768x1024": {
+      "shots": [
+        {
+          "file": "qa_v12_screenshots/768x1024_01_beat.png",
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/768x1024_02_brief_map_rank.png",
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/768x1024_03_live_board.png",
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/768x1024_04_analytics.png",
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflow": false
+        }
+      ],
+      "overflows": 0,
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1024x768": {
+      "shots": [
+        {
+          "file": "qa_v12_screenshots/1024x768_01_beat.png",
+          "scrollWidth": 1007,
+          "innerWidth": 1024,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1024x768_02_brief_map_rank.png",
+          "scrollWidth": 1007,
+          "innerWidth": 1024,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1024x768_02b_minimap.png",
+          "scrollWidth": 1007,
+          "innerWidth": 1024,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1024x768_03_live_board.png",
+          "scrollWidth": 1007,
+          "innerWidth": 1024,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1024x768_04_analytics.png",
+          "scrollWidth": 1007,
+          "innerWidth": 1024,
+          "overflow": false
+        }
+      ],
+      "overflows": 0,
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1280x800": {
+      "shots": [
+        {
+          "file": "qa_v12_screenshots/1280x800_01_beat.png",
+          "scrollWidth": 1263,
+          "innerWidth": 1280,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1280x800_02_brief_map_rank.png",
+          "scrollWidth": 1263,
+          "innerWidth": 1280,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1280x800_03_live_board.png",
+          "scrollWidth": 1280,
+          "innerWidth": 1280,
+          "overflow": false
+        },
+        {
+          "file": "qa_v12_screenshots/1280x800_04_analytics.png",
+          "scrollWidth": 1263,
+          "innerWidth": 1280,
+          "overflow": false
+        }
+      ],
+      "overflows": 0,
+      "console_errors": [],
+      "exceptions": []
+    }
+  },
+  "small_targets": {
+    "360x640_beat": [],
+    "360x640_brief": [],
+    "360x640_live": [],
+    "360x640_analytics": [],
+    "1024x768_beat": [],
+    "1024x768_brief": [],
+    "1024x768_live": [],
+    "1024x768_analytics": []
+  },
+  "failures": []
+}
