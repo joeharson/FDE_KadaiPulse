@@ -211,3 +211,23 @@ def test_api_visit_save_idempotency_declaration_and_revisit(client: TestClient) 
     idx = client.get("/")
     assert idx.status_code == 200
     assert "serviceWorker" not in idx.text
+
+
+def test_qa_regression_guards() -> None:
+    app_js = Path("app/static/app.js").read_text(encoding="utf-8")
+    styles = Path("app/static/styles.css").read_text(encoding="utf-8")
+    # DEF-01: stale beat search debounce is cancelled and async loadBeat guards state.view
+    assert "clearTimeout(state.searchDebounce)" in app_js
+    assert 'if (state.view !== "beat"' in app_js
+    # DEF-02: concise placeholder fits 360px
+    assert 'placeholder="Search name, code, or type"' in app_js
+    # DEF-03: opaque white sticky footer for bright-sun readability
+    assert "background: #ffffff;" in styles
+    assert "rgba(255, 255, 255, 0.96)" not in styles
+    # DEF-04: Refresh GPS forces maximumAge: 0
+    assert "maximumAge: forceFresh ? 0 : 15000" in app_js
+    # DEF-05: offline save preserves local GPS preview instead of blindly showing unverifiable
+    assert "verified (pending sync)" in app_js
+    # DEF-06: Saved screen explicitly shows Saved under record + BDM-declared confirmation
+    assert "Saved under record:" in app_js
+    assert "Confirmed at counter:" in app_js
