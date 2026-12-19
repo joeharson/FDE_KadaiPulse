@@ -21,3 +21,5 @@ GPS_VERIFIED_RADIUS_M = 150.0
 GPS_MAX_RADIUS_M = 250.0
 GPS_MAX_ACCURACY_M = 100.0
 NEIGHBOUR_RADIUS_M = 50.0
+# Post-save "Nearby next" suggestion radius using stored outlet coordinates only
+NEARBY_NEXT_RADIUS_M = 1500.0

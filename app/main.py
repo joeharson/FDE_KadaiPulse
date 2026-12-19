@@ -27,6 +27,7 @@ from app.config import (
     GPS_MAX_ACCURACY_M,
     GPS_MAX_RADIUS_M,
     GPS_VERIFIED_RADIUS_M,
+    NEARBY_NEXT_RADIUS_M,
     NEIGHBOUR_RADIUS_M,
     STATIC_DIR,
 )
@@ -165,6 +166,106 @@ def _load_analytics_static(clean_dir: Path) -> dict[str, Any]:
             "billed_nonburst": {"n": len(billed_vals), "pearson_r": _pearson(billed_nb_v, billed_vals), "spearman_rho": _spearman(billed_nb_v, billed_vals)},
         },
         "bdm_quality": bdm_quality,
+    }
+
+
+def _build_talk_track(o: dict[str, Any], credit_label: str) -> dict[str, str]:
+    """Derive 3 counter conversation prompts (say / ask / offer) from features & bucket."""
+    bucket = (o.get("score_bucket") or "").strip()
+    v_last = float(o.get("val_last_month") or 0.0)
+    v_prev = float(o.get("val_prev_month") or 0.0)
+    visits_90d = int(o.get("visits_nonburst_90d") or 0)
+    days_ago = o.get("days_since_last_visit")
+    last_lakh = f"Rs {v_last / 1e5:.1f}L" if v_last >= 1e5 else f"Rs {int(round(v_last)):,}"
+    prev_lakh = f"Rs {v_prev / 1e5:.1f}L" if v_prev >= 1e5 else f"Rs {int(round(v_prev)):,}"
+    gap_txt = f"{days_ago} days ago" if days_ago is not None else "no recent non-burst visit"
+
+    if bucket == "sharp_drop":
+        return {
+            "say": f"Orders dropped from {prev_lakh} to {last_lakh} last month — wanted to check in first.",
+            "ask": "Is stock movement slow, is a rival offering better margin/EMI, or was a model missing?",
+            "offer": f"Confirm fast-moving SKU stock and review {credit_label} options for a recovery order.",
+        }
+    if bucket == "mild_drop":
+        return {
+            "say": f"Noticed a dip from {prev_lakh} to {last_lakh} vs the prior month.",
+            "ask": "Which tier slowed down — entry, mid, or flagship?",
+            "offer": "Share the current EMI / scheme sheet and line up a balanced restock order.",
+        }
+    if bucket in ("missed_last_month", "lapsed_2m_plus"):
+        lm = o.get("last_billing_month") or "earlier"
+        return {
+            "say": f"We haven't billed since {lm} (last logged visit: {gap_txt}, old log (not verified)).",
+            "ask": "What changed at the counter — footfall, price gap, or pending scheme settlement?",
+            "offer": "Start with a small trial refill of 2–3 fast movers and fix a follow-up date.",
+        }
+    if bucket == "volatile_or_sliding":
+        return {
+            "say": f"Billing has been up and down (latest {last_lakh}, {visits_90d} visit(s) in 90d, old log).",
+            "ask": "Are certain weeks stronger (payday / festival / EMI)?",
+            "offer": "Agree on a predictable replenishment cadence and stock-alert WhatsApp ping.",
+        }
+    if bucket == "steady_active":
+        return {
+            "say": f"Steady partner at {last_lakh} last month — thank you for the consistent run.",
+            "ask": "Are any colours or storage variants running short ahead of weekend walk-ins?",
+            "offer": "Lock next-order units early and flag any scheme/display support needed.",
+        }
+    return {
+        "say": "No billing history on record in the last 6 months — here to introduce our lineup.",
+        "ask": "Do you currently stock iPhones or handle customer requests on order?",
+        "offer": f"Walk through starter units and confirm terms ({credit_label}).",
+    }
+
+
+def _compute_nearby_next(conn: Any, outlet: dict[str, Any], bdm_code: str, today: str, limit: int = 3) -> dict[str, Any]:
+    """Return up to 3 high-priority unvisited outlets within NEARBY_NEXT_RADIUS_M (stored coords only)."""
+    o_lat = outlet.get("latitude")
+    o_lng = outlet.get("longitude")
+    if o_lat is None or o_lng is None:
+        return {
+            "radius_m": NEARBY_NEXT_RADIUS_M,
+            "has_coords": False,
+            "note": f"No GPS coordinates stored for {outlet['outlet_code']} — cannot rank nearby outlets by distance.",
+            "outlets": [],
+        }
+    done_codes = {
+        r["outlet_code"]
+        for r in conn.execute(
+            "SELECT DISTINCT outlet_code FROM new_visits WHERE bdm_code=? AND visit_date=? AND outcome_status='completed'",
+            (bdm_code, today),
+        ).fetchall()
+    }
+    done_codes.add(outlet["outlet_code"])
+
+    cands = conn.execute(
+        """SELECT outlet_code, outlet_name, type, town, rank_in_bdm, priority_score, score_bucket, latitude, longitude
+           FROM outlets
+           WHERE assigned_bdm_code=? AND is_hidden_pair_secondary=0
+             AND latitude IS NOT NULL AND longitude IS NOT NULL""",
+        (bdm_code,),
+    ).fetchall()
+    found = []
+    for c in cands:
+        if c["outlet_code"] in done_codes:
+            continue
+        dm = haversine_m(float(o_lat), float(o_lng), float(c["latitude"]), float(c["longitude"]))
+        if dm <= NEARBY_NEXT_RADIUS_M:
+            found.append({
+                "outlet_code": c["outlet_code"],
+                "outlet_name": c["outlet_name"],
+                "type": c["type"],
+                "rank_in_bdm": c["rank_in_bdm"],
+                "priority_score": float(c["priority_score"] or 0.0),
+                "score_bucket": c["score_bucket"],
+                "distance_m": round(dm, 1),
+            })
+    found.sort(key=lambda x: (-x["priority_score"], x["distance_m"]))
+    return {
+        "radius_m": NEARBY_NEXT_RADIUS_M,
+        "has_coords": True,
+        "note": "" if found else f"No unvisited outlets found within {int(NEARBY_NEXT_RADIUS_M)} m using stored coordinates.",
+        "outlets": found[:limit],
     }
 
 
@@ -420,6 +521,33 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "today_checkin_status": td["checkin_status"] if td else None,
                 })
 
+            # Follow-ups due: latest app-saved promise status per outlet marked Partly or Not yet
+            fu_rows = conn.execute(
+                """SELECT v.outlet_code, o.outlet_name, v.last_promise_text, v.last_promise_status, v.visit_date, v.saved_at
+                   FROM new_visits v
+                   JOIN outlets o ON o.outlet_code = v.outlet_code
+                   WHERE v.bdm_code=? AND v.last_promise_status != ''
+                   ORDER BY v.saved_at DESC, v.created_at DESC""",
+                (bdm_code,),
+            ).fetchall()
+            latest_promise_by_outlet: dict[str, dict[str, Any]] = {}
+            for fr in fu_rows:
+                oc_f = fr["outlet_code"]
+                if oc_f in latest_promise_by_outlet:
+                    continue
+                latest_promise_by_outlet[oc_f] = dict(fr)
+            follow_ups_due = [
+                {
+                    "outlet_code": v["outlet_code"],
+                    "outlet_name": v["outlet_name"],
+                    "promise_text": v["last_promise_text"] or "Prior promise",
+                    "status": v["last_promise_status"],
+                    "saved_date": v["visit_date"],
+                }
+                for v in latest_promise_by_outlet.values()
+                if v["last_promise_status"] in ("Partly", "Not yet")
+            ]
+
             return {
                 "as_of_date": aod,
                 "bdm": {
@@ -432,6 +560,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "showing_count": len(items),
                 "include_all": include_all or bool(q_clean) or f_clean != "all",
                 "filter": f_clean,
+                "follow_ups_due": follow_ups_due,
                 "beat_progress": {
                     "done_distinct": done_distinct,
                     "revisit_distinct": revisit_distinct,
@@ -688,6 +817,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "partner_summary": partner_summary,
                 "confirm_choices": confirm_choices,
                 "last_promise": last_promise,
+                "talk_track": _build_talk_track(o, cred_label),
                 "last_visit": last_visit,
                 "checklist": get_checklist_for_type(o["type"], o["outlet_code"], cred_label),
                 "today_visits": today_visits,
@@ -831,7 +961,8 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     "saved_offline": bool(saved_dict["saved_offline"]),
                 },
             )
-            return {"duplicate_ignored": False, "visit": saved_dict}
+            nearby_next = _compute_nearby_next(conn, o, payload.bdm_code, visit_date, limit=3)
+            return {"duplicate_ignored": False, "visit": saved_dict, "nearby_next": nearby_next}
         finally:
             conn.close()
 
@@ -866,6 +997,20 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "X-Accel-Buffering": "no",
             },
         )
+
+    @application.get("/api/outlets/{outlet_code}/nearby-next")
+    def get_nearby_next(outlet_code: str, bdm_code: str = Query(default=""), date: str = Query(default="")) -> dict[str, Any]:
+        conn = db()
+        try:
+            row = conn.execute("SELECT * FROM outlets WHERE outlet_code=?", (outlet_code,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail=f"Unknown outlet code: {outlet_code}")
+            o = dict(row)
+            bc = bdm_code.strip() or o["assigned_bdm_code"]
+            today = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
+            return _compute_nearby_next(conn, o, bc, today, limit=3)
+        finally:
+            conn.close()
 
     @application.get("/api/live-board")
     def get_live_board(

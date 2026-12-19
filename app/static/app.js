@@ -114,19 +114,19 @@
       let dy = -Number(n.dy_m || 0) * scale; // SVG y grows down
       const isZero = Number(n.distance_m || 0) === 0;
       if (isZero) {
-        // Offset visually so overlapping 0.0 m pins remain distinct & readable
-        const ang = (i * 0.9) + 0.55;
-        dx = Math.cos(ang) * 18;
-        dy = Math.sin(ang) * 18;
+        // Offset visually down-right so overlapping 0.0 m pins never touch center label (above)
+        const ang = (i * 0.85) + 0.52;
+        dx = Math.cos(ang) * 22;
+        dy = Math.sin(ang) * 22;
       }
       const px = Math.max(24, Math.min(W - 24, cx + dx));
-      const py = Math.max(20, Math.min(H - 22, cy + dy));
+      const py = Math.max(22, Math.min(H - 22, cy + dy));
       const distLbl = isZero ? "0.0 m (same pin)" : `${Number(n.distance_m).toFixed(1)} m`;
       const anchor = px >= cx ? "start" : "end";
       const tx = px + (px >= cx ? 10 : -10);
-      return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3 2"/>
+      return `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3 2"/>
               <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
-              <text x="${tx.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="#78350f">${esc(n.outlet_code)}: ${distLbl}</text>`;
+              <text x="${tx.toFixed(1)}" y="${(py + 3).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" class="svg-axis-ink">${esc(n.outlet_code)}: ${distLbl}</text>`;
     });
 
     const listNote = (nm.neighbours || []).length
@@ -139,12 +139,12 @@
       <p class="section-label">Neighbour mini-map (${rMeters} m radius)</p>
       <div class="minimap-wrap">
         <svg viewBox="0 0 ${W} ${H}" class="minimap-svg" role="img" aria-label="Inline coordinate map showing ${esc(nm.self.outlet_code)} and neighbours within ${rMeters} metres">
-          <circle cx="${cx}" cy="${cy}" r="${maxRpx}" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4"/>
-          <text x="${cx}" y="${cy - maxRpx - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">${rMeters} m radius</text>
-          <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="9" fill="#334155">N ↑</text>
+          <circle cx="${cx}" cy="${cy}" r="${maxRpx}" fill="#2563eb" fill-opacity="0.10" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="${cx}" y="${cy - maxRpx - 8}" text-anchor="middle" font-size="10" font-weight="700" class="svg-axis-muted">${rMeters} m radius</text>
+          <text x="${W - 8}" y="${H - 6}" text-anchor="end" font-size="9" class="svg-axis-muted">N ↑</text>
           ${peerEls.join("")}
-          <circle cx="${cx}" cy="${cy}" r="7" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/>
-          <text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">${esc(nm.self.outlet_code)} (this outlet)</text>
+          <circle cx="${cx}" cy="${cy}" r="7" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+          <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="10" font-weight="800" class="svg-axis-ink">${esc(nm.self.outlet_code)} (this outlet)</text>
         </svg>
       </div>
       ${
@@ -423,14 +423,12 @@
       })
       .join("");
     elList.innerHTML = `
+      <div class="start-here" role="region" aria-label="Start here walkthrough">
+        <p class="section-label" style="margin:0 0 4px;">Start here (quick 60-second tour)</p>
+        <p class="muted" style="margin:0;">1. Tap <strong>BDM002 (Prakash M · Madurai)</strong> → 2. Search <strong>OA0812</strong> (<code>0.0 m</code> pair) → 3. Open <a href="/live" style="font-weight:700;color:var(--accent-ink);">Live Board</a> &amp; <a href="/analytics" style="font-weight:700;color:var(--accent-ink);">Insights</a>.</p>
+      </div>
       <div class="card">
-        <div class="inline-wrap">
-          <p class="section-label" style="margin:0;">Who is on the beat today?</p>
-          <nav class="subnav" aria-label="Other pages">
-            <a href="/live" class="nav-pill" style="font-size:13px;padding:6px 12px;">Live Board</a>
-            <a href="/analytics" class="nav-pill" style="font-size:13px;padding:6px 12px;">Analytics</a>
-          </nav>
-        </div>
+        <p class="section-label" style="margin:0;">Who is on the beat today?</p>
         <p class="hint" style="margin-top:6px;">No password required in this pilot. Default beat shows today's top 7 stops (median 7 visits/day in old log (not verified)).</p>
       </div>
       <div class="bdm-grid">${cards}</div>
@@ -601,8 +599,26 @@
       )
       .join("");
 
+    const fuList = data.follow_ups_due || [];
+    const fuHtml = fuList.length
+      ? `<div class="banner banner-amber" id="follow-ups-due" role="region" aria-label="Follow-ups due">
+           <strong>Follow-ups due (${fuList.length}):</strong>
+           <div class="mt-8" style="display:flex;flex-direction:column;gap:6px;">
+             ${fuList
+               .map(
+                 (f) => `<button type="button" class="nearby-card" data-followup-outlet="${esc(f.outlet_code)}">
+                   <span><strong>${esc(f.outlet_name)}</strong> (${esc(f.outlet_code)})<br><span class="muted">${esc(f.promise_text)}</span></span>
+                   <span class="pill pill-amber">${esc(f.status)}</span>
+                 </button>`
+               )
+               .join("")}
+           </div>
+         </div>`
+      : "";
+
     elList.innerHTML = `
       ${cacheBanner}
+      ${fuHtml}
       ${tallyHtml}
       <div class="card" style="padding:10px;">
         <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
@@ -611,6 +627,10 @@
       ${cards || `<div class="card"><p class="muted">No outlets matched your filter/search.</p></div>`}
       ${toggleBtn}
     `;
+
+    elList.querySelectorAll("[data-followup-outlet]").forEach((btn) => {
+      btn.addEventListener("click", () => openBrief(btn.getAttribute("data-followup-outlet")));
+    });
 
     elList.querySelectorAll("[data-beat-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -792,6 +812,16 @@
                    <p class="muted" style="margin:0;">Formula: <code>100 × ${Number(data.score_breakdown.value_at_stake).toFixed(3)} × ${Number(data.score_breakdown.lapse_risk).toFixed(3)} × ${Number(data.score_breakdown.neglect_factor).toFixed(3)}</code> = <strong>${Number(data.score_breakdown.priority_score).toFixed(1)}</strong></p>
                  </div>
                </details>`
+            : ""
+        }
+        ${
+          data.talk_track
+            ? `<div class="talk-track" role="region" aria-label="Counter talk-track prompts">
+                 <p class="section-label" style="margin:0 0 4px;">Talk track (quick prompts)</p>
+                 <p class="talk-track-row"><strong>Say:</strong> ${esc(data.talk_track.say)}</p>
+                 <p class="talk-track-row"><strong>Ask:</strong> ${esc(data.talk_track.ask)}</p>
+                 <p class="talk-track-row"><strong>Offer:</strong> ${esc(data.talk_track.offer)}</p>
+               </div>`
             : ""
         }
         <p class="muted mt-8">Owner (display only): <strong>${esc(o.owner_name)}</strong></p>
@@ -1329,7 +1359,7 @@
       stopTimer();
       showToast(`Visit saved: ${o.outlet_code}`);
       vibrateShort();
-      renderSaved(data.visit, false, o);
+      renderSaved(data.visit, false, o, data.nearby_next || null, payload.checklist);
       if (isWide() && state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     } catch {
       payload.saved_offline = true;
@@ -1360,14 +1390,32 @@
           confirmation_source: payload.confirmed_outlet_ref ? "BDM-declared" : "",
         },
         true,
-        o
+        o,
+        null,
+        payload.checklist
       );
       if (isWide() && state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
     }
   }
 
+  function buildWhatsAppRecapUrl(outlet, visit, checklistPayload) {
+    const phone = String(outlet.phone_clean || "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(phone)) return null;
+    const hc = checklistPayload && checklistPayload.help_committed;
+    let helpTxt = "Follow-up confirmed";
+    if (hc && typeof hc === "object") {
+      const ch = String(hc.choice || "").trim();
+      const nt = String(hc.note || "").trim();
+      helpTxt = ch && nt ? `${ch} — ${nt}` : ch || nt || helpTxt;
+    }
+    const collected = visit.collected_amount_rs != null ? `Rs ${Number(visit.collected_amount_rs).toLocaleString("en-IN")}` : "Rs 0";
+    const units = visit.next_order_units != null ? `${visit.next_order_units} unit(s)` : "TBD";
+    const msg = `Hi ${outlet.outlet_name}, thanks for your time today!\n• Help agreed: ${helpTxt}\n• Collected today: ${collected}\n• Next order: ${units}\n— Sent from Counter Conversation`;
+    return `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
+  }
+
   // ---- S5: Saved & Next Stop ----
-  function renderSaved(visit, offlineQueued, outlet) {
+  function renderSaved(visit, offlineQueued, outlet, nearbyNext = null, checklistPayload = null) {
     setView("saved");
     setHeader("Visit Saved", `${outlet.outlet_name} (${outlet.outlet_code})`, true);
 
@@ -1382,6 +1430,34 @@
 
     const refBanner = visit.confirmed_outlet_ref
       ? `<div class="banner banner-amber"><strong>Saved under record:</strong> <code>${esc(outlet.outlet_code)}</code><br><strong>Confirmed at counter:</strong> ${esc(visit.confirmed_outlet_ref)} (<em>${esc(visit.confirmation_source || "BDM-declared")}</em>)</div>`
+      : "";
+
+    const waUrl = buildWhatsAppRecapUrl(outlet, visit, checklistPayload);
+    const waHtml = waUrl
+      ? `<div class="card">
+           <a id="btn-whatsapp-recap" class="btn btn-wa" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Send WhatsApp Recap (${esc(outlet.phone_clean)})</a>
+           <p class="muted" style="margin:6px 0 0;">Opens WhatsApp locally with pre-filled summary — no data is sent anywhere by this app.</p>
+         </div>`
+      : `<div class="card"><p class="muted" style="margin:0;">No valid 10-digit phone on file — WhatsApp recap unavailable.</p></div>`;
+
+    const nearbyHtml = nearbyNext
+      ? nearbyNext.has_coords
+        ? `<div class="card" id="nearby-next-card" role="region" aria-label="Nearby next outlets">
+             <p class="section-label">Nearby next (within ${Math.round(Number(nearbyNext.radius_m || 1500))} m, stored coords only)</p>
+             ${
+               nearbyNext.outlets.length
+                 ? nearbyNext.outlets
+                     .map(
+                       (n) => `<button type="button" class="nearby-card" data-nearby-outlet="${esc(n.outlet_code)}">
+                         <span><strong>#${n.rank_in_bdm} ${esc(n.outlet_name)}</strong> (${esc(n.outlet_code)})<br><span class="muted">${Math.round(n.distance_m)} m away · Score ${Number(n.priority_score).toFixed(1)}</span></span>
+                         <span class="pill pill-blue">Open</span>
+                       </button>`
+                     )
+                     .join("")
+                 : `<p class="muted" style="margin:4px 0 0;">${esc(nearbyNext.note)}</p>`
+             }
+           </div>`
+        : `<div class="card" id="nearby-next-card"><p class="section-label">Nearby next</p><p class="muted" style="margin:0;">${esc(nearbyNext.note)}</p></div>`
       : "";
 
     const nextStop = findNextOutlet(outlet.outlet_code);
@@ -1409,9 +1485,15 @@
           </div>
         </div>
       </div>
+      ${waHtml}
+      ${nearbyHtml}
       ${nextStop ? `<div class="row-gap"><button id="btn-back-beat-2" class="btn btn-secondary" type="button">Back to Today's Beat</button></div>` : ""}
       <div class="detail-inline-cta"></div>
     `;
+
+    elDetail.querySelectorAll("[data-nearby-outlet]").forEach((btn) => {
+      btn.addEventListener("click", () => openBrief(btn.getAttribute("data-nearby-outlet")));
+    });
 
     setPrimaryCta(nextBtn, (root) => {
       const nb = root.querySelector("#btn-next-stop");
@@ -1464,6 +1546,7 @@
       es.addEventListener("visit_saved", (ev) => {
         try {
           const data = JSON.parse(ev.data || "{}");
+          if (data.demo) return; // DEMO replay events never affect BDM tally
           if (state.bdmCode && data.bdm_code === state.bdmCode) {
             loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
           }
@@ -1479,7 +1562,24 @@
 
   // Boot
   renderSyncBanner();
-  loadBdms();
+  const deepOutlet = new URLSearchParams(window.location.search).get("outlet");
+  if (deepOutlet && /^OA\d{4}$/i.test(deepOutlet.trim())) {
+    const code = deepOutlet.trim().toUpperCase();
+    fetch(`/api/outlets/${encodeURIComponent(code)}/brief`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => {
+        if (b && b.outlet) {
+          state.bdmCode = b.outlet.assigned_bdm_code;
+          loadBeat(b.outlet.assigned_bdm_code, false, code, true);
+          openBrief(code);
+        } else {
+          loadBdms();
+        }
+      })
+      .catch(loadBdms);
+  } else {
+    loadBdms();
+  }
   connectTallyStream();
   if (navigator.onLine) flushOutbox();
 })();
