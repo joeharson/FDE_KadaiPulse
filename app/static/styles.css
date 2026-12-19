@@ -1842,14 +1842,33 @@ body {
 }
 
 .detail-inline-cta {
-  background: var(--kp-bg);
-  border-top: 1px solid var(--kp-hairline);
-  padding: 12px 0 6px;
+  position: static;
+  background: transparent;
+  border-top: none;
+  padding: 12px 0 4px;
+  margin-top: 4px;
 }
 
 .shell[data-view="brief"] .pane-detail,
 .shell[data-view="saved"] .pane-detail {
-  padding-bottom: 112px;
+  padding-bottom: 124px;
+}
+
+@media (min-width: 600px) {
+  .shell[data-view="brief"] .pane-detail,
+  .shell[data-view="saved"] .pane-detail {
+    padding-bottom: 24px;
+  }
+  .kp-brief-wrap {
+    padding-bottom: 12px;
+  }
+  .detail-inline-cta {
+    display: block !important;
+    position: static;
+    background: transparent;
+    padding: 12px 0 4px;
+    margin-top: 4px;
+  }
 }
 
 .kp-logo-img {
