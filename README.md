@@ -151,5 +151,5 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 ## Key Docs & Repo Map
 
 - `run.py` — one-command runner · `app/` — FastAPI + SQLite + static 360px frontend · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 19 pytest checks
-- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `DEMO-SCRIPT.md` — 5-minute video guide · `AI-USAGE-FACTS.md` — verified AI correction log
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
 - `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
