@@ -7,5 +7,6 @@ data/app.db
 data/app.db-*
 *.log
 AI-USAGE-FACTS.md
+qa_v14_screenshots/*.png
 .DS_Store
 Thumbs.db
