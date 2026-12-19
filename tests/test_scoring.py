@@ -35,6 +35,23 @@ def test_burst_exclusion_and_row_counts(tmp_path: Path) -> None:
     assert "OA0812" in codes and "OA0169" not in codes
 
 
+def test_total_beat_value_matches_billing_total_and_four_both_billed_pairs() -> None:
+    with Path("data/clean/billing_clean.csv").open(encoding="utf-8") as f:
+        billing_total = sum(int(r["value"]) for r in csv.DictReader(f))
+    with Path("data/clean/outlet_priority_ranking.csv").open(encoding="utf-8") as f:
+        rank = list(csv.DictReader(f))
+    beat_total = sum(int(round(float(r["total_value_6m"]))) for r in rank)
+    assert billing_total == 2_000_369_000
+    assert beat_total == billing_total
+
+    # Confirm the exact 4 both-billed folded pairs have combined values in the primary row
+    rmap = {r["outlet_code"]: r for r in rank}
+    assert int(float(rmap["OA0806"]["total_value_6m"])) == 650_000     # 582k + 68k
+    assert int(float(rmap["OA0815"]["total_value_6m"])) == 8_004_000   # 7541k + 463k
+    assert int(float(rmap["OA0471"]["total_value_6m"])) == 13_976_000  # 13761k + 215k
+    assert int(float(rmap["OA0816"]["total_value_6m"])) == 14_203_000  # 10146k + 4057k
+
+
 def test_priority_score_ordering_prefers_high_value_slipping() -> None:
     big_slip, _, _, b1 = compute_priority_score(
         total_value_6m=1.5e7, value_at_stake=0.85, months_billed_6m=6,

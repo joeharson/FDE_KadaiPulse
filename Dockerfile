@@ -1,0 +1,17 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+COPY scripts ./scripts
+COPY data/raw ./data/raw
+COPY run.py .
+
+ENV AS_OF_DATE=2026-07-31
+ENV PORT=8000
+EXPOSE 8000
+
+CMD ["python", "run.py", "--skip-install", "--host", "0.0.0.0", "--port", "8000"]

@@ -77,9 +77,9 @@ GPS coordinates in `outlets_clean.csv` are never edited or guessed. At check-in,
 
 | Status | Exact Rule | UI Behaviour & Saved Proof |
 |---|---|---|
-| **`location_ambiguous`** | Outlet **has** a flagged duplicate/branch pair (`is_same_owner_0m_pair = 1` OR `duplicate_pair_rule != ''`, **21 pairs / 42 outlets** — including no-GPS `OA0329`/`OA0801`) **OR** has another outlet within **50 m** (`OA0280`/`OA0620`, Erode `45.3 m`), **OR** user's GPS is within `<=150 m` of *both* the outlet and a neighbour | **Never auto-pass.** Show amber banner: *"GPS cannot tell which listing you're at (`OA0812` vs `OA0169`). Confirm **Outlet Name or Outlet Code** below."* User picks/types **Outlet Name or Code** (**NEVER owner name** — only 199 unique owners exist across 820 outlets!). Stores `confirmed_outlet_ref`, `distance_m` (or `NULL` if no coords), `gps_accuracy_m`, `checkin_status = "location_ambiguous"`. |
-| **`unverifiable`** | Outlet has **no coordinates** (`108` outlets, excluding `OA0329`/`OA0801` which stay `location_ambiguous` due to duplicate rule) **OR** browser GPS denied / unavailable / timed out **OR** GPS accuracy `> 200 m` **OR** user is `> 250 m` away from the outlet pin (with reason chip: `GPS drift` / `Outside meeting` / `Pin looks wrong`) | **Honest flag, never blocked!** Show slate/red banner explaining *why* (`"No GPS pin on file"`, `"GPS permission denied"`, or `"You are 640 m from the pin"`). Optional `location_note` chip. Saves `checkin_status = "unverifiable"` + `checkin_reason`. |
-| **`verified`** | Outlet has valid coordinates, is **NOT** in any duplicate/branch pair or `<=50 m` neighbour set, GPS succeeded with `accuracy <= 200 m`, **AND** Haversine distance to the outlet pin is **`<= 150 m`** | Show green badge: `"Verified · 34 m from outlet pin (±18 m)"`. Saves `checkin_status = "verified"`, `distance_m`, `gps_accuracy_m`. |
+| **`location_ambiguous`** | Outlet **has** a flagged duplicate/branch pair (**21 pairs / 42 outlets** — 20 exact `0.0 m` pairs + no-coord `OA0329`/`OA0801`) **OR** has another outlet within **50 m** (`OA0280`/`OA0620`, Erode `45.3 m`, 2 outlets) = **22 pairs / 44 unique outlets**, **OR** user's GPS is within `<=150 m` of *both* the outlet and a neighbour | **Never auto-pass.** Show amber banner and **2-button tap showing both outlet names (and codes)** — saved as **`"BDM-declared"`** (**NEVER owner name**!). |
+| **`unverifiable`** | Outlet has **no coordinates** (`108` outlets, excluding `OA0329`/`OA0801` which stay `location_ambiguous`) **OR** browser GPS denied / unavailable / timed out **OR** GPS accuracy **`> 100 m`** (`GPS_MAX_ACCURACY_M = 100`) **OR** user is `> 150 m` away (`GPS_MAX_RADIUS_M = 250`) | **Honest flag, never blocked!** Saves `checkin_status = "unverifiable"` + `checkin_reason`. |
+| **`verified`** | Outlet has valid non-ambiguous coordinates, GPS succeeded with **`accuracy <= 100 m`**, **AND** Haversine distance is **`<= 150 m`** (`GPS_VERIFIED_RADIUS_M = 150`) | Green badge: `"Verified · 34 m from outlet pin (±18 m)"`. |
 
 > **Why `confirmed_outlet_ref` (Outlet Name or Code) and NOT owner name:** `scripts/verify_phase2_fixes.py` proved **185 of 199** owner names repeat (**89** inside the same town; `Ravi Krishnan` is on **6 outlets across 4 towns**). Asking a BDM to confirm `"Ravi Krishnan"` would verify nothing. Confirming `"OA0329 — Sangeetha Digital"` (or picking between `OA0812 Meenakshi Traders - Branch` vs `OA0169 Meenakshi Traders`) forces explicit account identity.
 
@@ -113,9 +113,9 @@ GPS coordinates in `outlets_clean.csv` are never edited or guessed. At check-in,
 
 ---
 
-## 7. Offline Storage & Sync Plan (`localStorage`)
+## 7. Offline Storage & Sync Plan (`localStorage` — No Service Worker)
 
-Real Tamil Nadu field connectivity drops mid-visit. Everything critical works without waiting for the network:
+**Explicit scope:** **No service worker.** Offline means an already-loaded page keeps working and drafts + queued visits survive reload via `localStorage`:
 
 1. **Cached beat & briefs:** `beat_cache:{bdm_code}` + `brief_cache:{outlet_code}` updated whenever online, so opening the next outlet in a dead basement still renders immediately.
 2. **Active checklist draft:** `draft:{bdm_code}:{outlet_code}` auto-saved on every tap (`started_at`, GPS reading, selected chips, notes, numeric inputs). Reloading the tab or switching apps never loses progress.
@@ -166,10 +166,10 @@ Every field in `new_visits` is ready for SQL queries the manager can trust immed
 
 ---
 
-## 11. Open Questions (Max 5 — Only Where Data Cannot Answer)
+## 11. Open Questions — Resolved (Approved for Phase 4)
 
-1. Should `"Shop closed / Owner not available"` visits count toward the BDM's **7-stop daily beat** completion, or push another stop in? *(Default assumption: mark attempted in amber and keep the option to open the next stop.)*
-2. Should the **89** outlets with missing/placeholder-`0` phone numbers show a quick `"Save owner phone"` field during the visit? *(Default assumption: no in v1 — keep checklist strictly <=5 items and show `"No valid phone"` honestly.)*
-3. On `location_ambiguous` check-in (`<=50 m` or duplicate rule), is **picking from a 2-button radio list** (`OA0812` vs `OA0169`) acceptable, or do you want the BDM to **type the last 4 digits of the Outlet Code**? *(Default assumption: 2-button tap for one-hand speed, with typed-code fallback noted as stricter option.)*
-4. Should the default check-in radius stay **`150 m` verified / `250 m` max** (accounting for mid-range Android urban GPS drift in Tamil Nadu markets)? *(Default assumption: `150 m` verified, `>250 m` flagged `unverifiable` with reason chip.)*
-5. Confirm `AS_OF_DATE = 2026-07-31` as the default seeded view in `run.py` (with CLI flag / env var to override). *(Default assumption: yes.)*
+1. **Closed/owner-not-available visit:** Counts as an attempt; outlet stays in today's beat marked **`"Revisit"`**.
+2. **Missing/placeholder-`0` phone capture:** Out of scope for v1; listed under next steps.
+3. **`location_ambiguous` confirmation:** **2-button tap showing both outlet names (plus codes)**, saved as **`"BDM-declared"`**.
+4. **GPS radii & accuracy:** Named constants `GPS_VERIFIED_RADIUS_M = 150`, `GPS_MAX_RADIUS_M = 250`, **`GPS_MAX_ACCURACY_M = 100`**.
+5. **Default `AS_OF_DATE`:** **`2026-07-31`**, always shown in the UI header badge.

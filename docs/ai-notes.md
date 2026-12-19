@@ -108,6 +108,16 @@
 - **How it was caught:** Reviewer asked to confirm combined billing and test that total beat value equals `Rs 2,000,369,000`.
 - **Fix:** Summed both codes into the primary's beat-ranking columns (keeping raw single-code values untouched in `outlets_clean.csv` and `outlet_features.csv` + `total_value_6m_single_code` column). Verified `total_beat_value_6m == 2000369000` and locked it with a `pytest` assertion.
 
+---
+
+## 2026-12-19 — Phase 4
+
+### 20. Hardcoded test timestamp broke `Revisit` badge assertion in `test_app.py`
+- **What happened:** `test_api_visit_save_idempotency_declaration_and_revisit` failed on its first run (`AssertionError: assert None == 'Revisit'`) because it posted `saved_at = "2026-07-31T11:01:00+05:30"` while `/api/bdms/{bdm_code}/beat` queries today's system date (`2026-12-19`).
+- **How it was caught:** First run of `pytest -v` (1 failed, 17 passed).
+- **Fix:** Updated the test timestamps to `datetime.now().astimezone()` so it exercises the real mobile clock path; all **18/18 tests passed**.
+
+
 
 
 
