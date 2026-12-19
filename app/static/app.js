@@ -970,8 +970,13 @@
       ? `<button id="btn-next-stop" class="btn btn-primary" type="button">Next Stop: #${nextStop.rank_in_bdm} ${esc(nextStop.outlet_name)}</button>`
       : `<button id="btn-back-beat" class="btn btn-primary" type="button">Back to Today's Beat</button>`;
 
+    const refBanner = visit.confirmed_outlet_ref
+      ? `<div class="banner banner-amber"><strong>Saved under record:</strong> <code>${esc(outlet.outlet_code)}</code><br><strong>Confirmed at counter:</strong> ${esc(visit.confirmed_outlet_ref)} (<em>${esc(visit.confirmation_source || "BDM-declared")}</em>)</div>`
+      : "";
+
     elApp.innerHTML = `
       ${syncHtml}
+      ${refBanner}
       <div class="card">
         <div class="tag-row" style="margin-top:0;">
           ${outcomePill}
