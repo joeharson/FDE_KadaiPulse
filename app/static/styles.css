@@ -274,7 +274,7 @@ html, body {
   left: 0;
   right: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.96);
+  background: #ffffff;
   border-top: 1.5px solid var(--line);
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
 }
