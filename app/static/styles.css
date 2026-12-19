@@ -2051,6 +2051,14 @@ summary:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.kp-br-code {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 .kp-br-rank {
   font-size: 13px;
   color: var(--kp-muted);

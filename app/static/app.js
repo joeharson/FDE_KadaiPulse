@@ -579,6 +579,23 @@
     }
   }
 
+  function isReboundOutlet(o) {
+    const prev = Number(o.val_prev_month || 0);
+    const last = Number(o.val_last_month || 0);
+    const jump = prev > 0 && last / prev > 2.0;
+    return (o.score_bucket === "volatile_or_sliding" && jump) || (prev > 0 && last / prev > 2.0 && String(o.counter_reason || "").toLowerCase().includes("steady"));
+  }
+
+  function formatCounterReason(o, asOfDate) {
+    if (isReboundOutlet(o)) {
+      const mo = (asOfDate || "2026-07-31").slice(0, 7);
+      const y = Number(mo.slice(0, 4)), m = Number(mo.slice(5, 7));
+      const pm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+      return `Rebounded to ${inrShort(o.val_last_month)} in ${mo} after ${inrShort(o.val_prev_month)} in ${pm} — what changed?`;
+    }
+    return o.counter_reason;
+  }
+
   function renderBeat(data, fromCache, keepDetail = false) {
     if (!keepDetail || state.view === "beat") {
       setHeader(
@@ -595,7 +612,8 @@
     const maxScore = Math.max(1, ...data.outlets.map((x) => Number(x.priority_score || 0)));
     const cards = data.outlets
       .map((o) => {
-        const [bTxt, bCls] = kpBucketBadge(o.score_bucket);
+        const rebound = isReboundOutlet(o);
+        const [bTxt, bCls] = rebound ? ["Rebounded", "kp-badge-ochre"] : kpBucketBadge(o.score_bucket);
         const stripe =
           o.score_bucket === "sharp_drop" || o.score_bucket === "missed_last_month"
             ? "stripe-brick"
@@ -606,30 +624,33 @@
                 : "stripe-muted";
         const queued = outboxCodes.has(o.outlet_code);
         let statusCls = "";
-        let statusPill = "";
+        // Max 2 chips total per row: status chip (or fallback tag) + 1 bucket label
+        let chip2 = "";
         if (queued) {
-          statusPill = `<span class="kp-badge kp-badge-ochre">Queued offline</span>`;
+          chip2 = `<span class="kp-badge kp-badge-ochre">Queued</span>`;
         } else if (o.today_status === "Done") {
           statusCls = "is-done";
-          statusPill = `<span class="kp-badge kp-badge-olive">Done today</span>`;
+          chip2 = `<span class="kp-badge kp-badge-olive">Done today</span>`;
         } else if (o.today_status === "Revisit") {
-          statusPill = `<span class="kp-badge kp-badge-ochre">Revisit</span>`;
+          chip2 = `<span class="kp-badge kp-badge-ochre">Revisit</span>`;
+        } else if (o.pair_display_note) {
+          chip2 = `<span class="kp-badge kp-badge-ochre">Shared</span>`;
+        } else if (o.coords_flag !== "valid") {
+          chip2 = `<span class="kp-badge kp-badge-tint">No GPS</span>`;
         }
         const selectedCls = state.selectedOutletCode === o.outlet_code ? "selected" : "";
         const barPct = Math.round((Number(o.priority_score || 0) / maxScore) * 100);
-        const pairHtml = o.pair_display_note ? `<span class="kp-badge kp-badge-ochre">Shared listing</span>` : "";
-        const noGpsPill = o.coords_flag !== "valid" ? `<span class="kp-badge kp-badge-tint">No GPS</span>` : "";
+        const reasonTxt = formatCounterReason(o, data.as_of_date);
         return `
           <button class="kp-beat-row ${stripe} ${statusCls} ${selectedCls}" data-outlet="${esc(o.outlet_code)}" type="button">
             <div class="kp-br-top">
-              <p class="kp-br-name"><span class="kp-br-rank">#${o.rank_in_bdm}</span>${esc(o.outlet_name)}</p>
+              <p class="kp-br-name"><span class="kp-br-rank">#${o.rank_in_bdm}</span>${esc(o.outlet_name)} <span class="kp-br-code">${esc(o.outlet_code)}</span></p>
               <span class="kp-br-score"><span class="kp-score-bar" aria-hidden="true"><span class="kp-score-fill" style="width:${barPct}%;"></span></span>${Number(o.priority_score).toFixed(1)}</span>
             </div>
-            <p class="kp-br-reason">${esc(o.counter_reason)}</p>
+            <p class="kp-br-reason">${esc(reasonTxt)}</p>
             <div class="kp-br-foot">
               <span class="kp-badge ${bCls}">${esc(bTxt)}</span>
-              <span class="kp-badge kp-badge-tint">${esc(o.outlet_code)}</span>
-              ${statusPill}${pairHtml}${noGpsPill}
+              ${chip2}
             </div>
           </button>`;
       })
@@ -750,7 +771,16 @@
 
   function highlightSelectedCard() {
     elList.querySelectorAll("[data-outlet]").forEach((btn) => {
-      btn.classList.toggle("selected", btn.getAttribute("data-outlet") === state.selectedOutletCode);
+      const active = btn.getAttribute("data-outlet") === state.selectedOutletCode;
+      btn.classList.toggle("selected", active);
+      if (active) {
+        try {
+          btn.scrollIntoView({
+            block: "nearest",
+            behavior: window.CC_UI && window.CC_UI.reducedMotion() ? "auto" : "smooth",
+          });
+        } catch {}
+      }
     });
   }
 
