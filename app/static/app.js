@@ -606,7 +606,7 @@
     };
   }
 
-  function captureGps() {
+  function captureGps(forceFresh = false) {
     if (!navigator.geolocation) {
       state.draft.gps_state = "error";
       state.draft.gps_error = "Geolocation not supported on this device.";
@@ -638,7 +638,7 @@
         saveDraft();
         if (state.view === "visit") renderVisit(state.brief, state.draft);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: forceFresh ? 0 : 15000 }
     );
   }
 
@@ -709,7 +709,7 @@
 
     // Wire events
     const retryBtn = document.getElementById("btn-retry-gps");
-    if (retryBtn) retryBtn.addEventListener("click", captureGps);
+    if (retryBtn) retryBtn.addEventListener("click", () => captureGps(true));
 
     elApp.querySelectorAll("[data-confirm]").forEach((b) => {
       b.addEventListener("click", () => {
