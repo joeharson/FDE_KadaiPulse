@@ -1,0 +1,69 @@
+{
+  "views": {
+    "360x640_light": {
+      "shots": 9,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "360x640_dark": {
+      "shots": 9,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "768x1024_light": {
+      "shots": 8,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "768x1024_dark": {
+      "shots": 8,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1024x768_light": {
+      "shots": 9,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1024x768_dark": {
+      "shots": 8,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1280x800_light": {
+      "shots": 9,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    },
+    "1280x800_dark": {
+      "shots": 9,
+      "overflows": 0,
+      "overflow_files": [],
+      "console_errors": [],
+      "exceptions": []
+    }
+  },
+  "small_targets": {
+    "360x640_analytics": [],
+    "1024x768_analytics": []
+  },
+  "demo_db_check": {
+    "before_loop": 2,
+    "after_loop": 10
+  },
+  "failures": []
+}

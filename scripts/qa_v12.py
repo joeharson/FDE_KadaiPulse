@@ -309,9 +309,11 @@ async def main():
             if w in (360, 1024):
                 report["small_targets"][f"{key}_live"] = await cdp.small_targets()
 
-            # 04_analytics (inline SVG scatter, scrollable table, app mix)
+            # 04_analytics (inline SVG scatter moved to Outlets tab in v1.3)
             await cdp.call("Page.navigate", {"url": f"{BASE}/analytics"})
-            await cdp.wait_for("document.querySelectorAll('.svg-chart circle').length === 820")
+            await cdp.wait_for("document.querySelector('[data-tab=\"outlets\"]')")
+            await cdp.eval("document.querySelector('[data-tab=\"outlets\"]').click()")
+            await cdp.wait_for("document.querySelectorAll('.svg-chart circle').length >= 820")
             shots.append(await cdp.shot(f"{key}_04_analytics"))
             if w in (360, 1024):
                 report["small_targets"][f"{key}_analytics"] = await cdp.small_targets()
