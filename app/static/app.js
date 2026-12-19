@@ -79,6 +79,14 @@
     return map[b] || [b || "—", "pill-slate"];
   }
 
+  function deviceDateISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return "cv-" + Date.now() + "-" + Math.random().toString(16).slice(2, 10);
@@ -330,6 +338,7 @@
       limit: "7",
       include_all: includeAll ? "true" : "false",
       q: q || "",
+      date: deviceDateISO(),
     });
     try {
       const res = await fetch(`/api/bdms/${encodeURIComponent(bdmCode)}/beat?${qs.toString()}`);
@@ -414,8 +423,27 @@
       ? `<button id="btn-show-all" class="btn btn-secondary mt-8" type="button">Show all ${data.total_in_territory} outlets</button>`
       : `<button id="btn-show-top" class="btn btn-secondary mt-8" type="button">Back to Top 7</button>`;
 
+    const tally = data.day_tally || {
+      date: deviceDateISO(),
+      done: 0,
+      attempts: 0,
+      collected_rs: 0,
+      next_order_units: 0,
+    };
+    const tallyHtml = `
+      <div class="tally-strip" id="day-tally" role="region" aria-label="Today's tally">
+        <div class="tally-grid">
+          <div class="tally-cell"><span class="tally-val">${tally.done}</span><span class="tally-lbl">Done</span></div>
+          <div class="tally-cell"><span class="tally-val">${tally.attempts}</span><span class="tally-lbl">Attempts</span></div>
+          <div class="tally-cell"><span class="tally-val">${esc(inrShort(tally.collected_rs))}</span><span class="tally-lbl">Collected</span></div>
+          <div class="tally-cell"><span class="tally-val">${tally.next_order_units}</span><span class="tally-lbl">Order units</span></div>
+        </div>
+        <p class="tally-note">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
+      </div>`;
+
     elList.innerHTML = `
       ${cacheBanner}
+      ${tallyHtml}
       <div class="card" style="padding:10px;">
         <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
       </div>

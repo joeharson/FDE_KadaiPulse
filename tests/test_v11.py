@@ -149,3 +149,61 @@ def test_promise_carried_forward_lifecycle(tmp_path: Path) -> None:
         b3 = tc.get("/api/outlets/OA0812/brief").json()
         assert b3["last_promise"]["text"] == "Share EMI / scheme poster — WhatsApp PDF"
 
+
+def test_day_tally_api_and_ui_label(tmp_path: Path) -> None:
+    db_file = tmp_path / "tally.db"
+    seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31", force_reseed=True)
+    app = create_app(db_path=db_file, as_of_date="2026-07-31")
+    now = datetime.now().astimezone()
+    today_str = now.strftime("%Y-%m-%d")
+    yesterday_str = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    with TestClient(app) as tc:
+        # 1 completed visit + 1 owner_unavailable attempt by BDM006
+        r1 = tc.post("/api/visits", json={
+            "client_visit_id": "tally-done-1",
+            "bdm_code": "BDM006",
+            "outlet_code": "OA0080",
+            "started_at": (now - timedelta(minutes=6)).isoformat(),
+            "saved_at": now.isoformat(),
+            "outcome_status": "completed",
+            "collected_amount_rs": 40000,
+            "next_order_units": 5,
+            "checklist": {"blocker": {"choice": "All good", "note": ""}},
+        })
+        assert r1.status_code == 200
+        r2 = tc.post("/api/visits", json={
+            "client_visit_id": "tally-att-1",
+            "bdm_code": "BDM006",
+            "outlet_code": "OA0662",
+            "started_at": (now - timedelta(minutes=2)).isoformat(),
+            "saved_at": now.isoformat(),
+            "outcome_status": "owner_unavailable",
+            "checklist": {"quick_note": "Back at 5"},
+        })
+        assert r2.status_code == 200
+
+        beat_today = tc.get(f"/api/bdms/BDM006/beat?date={today_str}").json()
+        assert beat_today["day_tally"] == {
+            "date": today_str,
+            "done": 1,
+            "attempts": 1,
+            "collected_rs": 40000,
+            "next_order_units": 5,
+        }
+
+        # Different device date returns zeros (strictly scoped to device date!)
+        beat_yest = tc.get(f"/api/bdms/BDM006/beat?date={yesterday_str}").json()
+        assert beat_yest["day_tally"] == {
+            "date": yesterday_str,
+            "done": 0,
+            "attempts": 0,
+            "collected_rs": 0,
+            "next_order_units": 0,
+        }
+
+    js = Path("app/static/app.js").read_text(encoding="utf-8")
+    assert "this device's date" in js
+    assert "day-tally" in js
+
+

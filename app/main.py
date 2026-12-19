@@ -191,6 +191,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         limit: int = Query(default=DEFAULT_BEAT_LIMIT, ge=1, le=200),
         include_all: bool = Query(default=False),
         q: str = Query(default=""),
+        date: str = Query(default=""),
     ) -> dict[str, Any]:
         conn = db()
         try:
@@ -199,15 +200,31 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 raise HTTPException(status_code=404, detail=f"Unknown BDM code: {bdm_code}")
 
             aod = get_as_of(conn)
-            today = datetime.now().strftime("%Y-%m-%d")
+            today = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
 
-            # Today's latest outcome per outlet (for Done vs Revisit badge)
+            # Today's visits for Done/Revisit badges + day tally strip
             v_today = conn.execute(
-                "SELECT outlet_code, outcome_status, checkin_status, saved_at FROM new_visits WHERE bdm_code=? AND visit_date=? ORDER BY saved_at ASC",
+                """SELECT outlet_code, outcome_status, checkin_status, saved_at,
+                          COALESCE(collected_amount_rs, 0) AS collected_amount_rs,
+                          COALESCE(next_order_units, 0) AS next_order_units
+                   FROM new_visits
+                   WHERE bdm_code=? AND visit_date=?
+                   ORDER BY saved_at ASC""",
                 (bdm_code, today),
             ).fetchall()
             status_map: dict[str, dict[str, str]] = {}
+            tally_done = 0
+            tally_attempts = 0
+            tally_collected = 0
+            tally_units = 0
             for vr in v_today:
+                if vr["outcome_status"] == "completed":
+                    tally_done += 1
+                else:
+                    tally_attempts += 1
+                tally_collected += int(vr["collected_amount_rs"])
+                tally_units += int(vr["next_order_units"])
+
                 oc = vr["outlet_code"]
                 prev = status_map.get(oc)
                 # Once completed today, keep completed; otherwise Revisit stays active
@@ -280,6 +297,13 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 "total_in_territory": total_in_territory,
                 "showing_count": len(items),
                 "include_all": include_all or bool(q_clean),
+                "day_tally": {
+                    "date": today,
+                    "done": tally_done,
+                    "attempts": tally_attempts,
+                    "collected_rs": tally_collected,
+                    "next_order_units": tally_units,
+                },
                 "outlets": items,
             }
         finally:
