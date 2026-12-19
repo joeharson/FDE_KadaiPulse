@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MIN_PYTHON = (3, 10)
+MIN_PYTHON = (3, 11)
 if sys.version_info < MIN_PYTHON:
     sys.stderr.write(
         "[run.py] Python %d.%d+ is required, but you are running Python %d.%d.%d.\n"

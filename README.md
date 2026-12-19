@@ -6,7 +6,7 @@ A mobile-first web app for Tamil Nadu iPhone field sales reps (BDMs). Before a r
 
 ## How to Run
 
-**Requirements:** Python 3.10+ (tested on Python 3.12.4; syntax checked on Python 3.11.9). Uses only pinned runtime/test packages in `requirements.txt` (`fastapi`, `uvicorn`, `pydantic`, `pytest`, `httpx`) — no Node.js, no database server, no API keys.
+**Requirements:** Python 3.11+ (tested with full `pytest` suite on **Python 3.12.4** and **Python 3.11.9**). Uses only pinned runtime/test packages in `requirements.txt` (`fastapi`, `uvicorn`, `pydantic`, `pytest`, `httpx`) — no Node.js, no database server, no API keys.
 
 ```bash
 python run.py

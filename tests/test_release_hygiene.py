@@ -26,7 +26,7 @@ def test_requirements_are_pinned_exact_versions() -> None:
 
 def test_run_py_has_python_version_guard() -> None:
     src = Path("run.py").read_text(encoding="utf-8")
-    assert "MIN_PYTHON = (3, 10)" in src
+    assert "MIN_PYTHON = (3, 11)" in src
     assert "sys.version_info < MIN_PYTHON" in src
     # Verify check runs with current Python cleanly in --help
     res = subprocess.run([sys.executable, "run.py", "--help"], capture_output=True, text=True, check=True)
