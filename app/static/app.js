@@ -30,7 +30,7 @@
     toastTimer: null,
     sse: null,
     sseConnected: false,
-    sseLabel: "Connecting live…",
+    sseLabel: "Connecting live updates…",
     pollTimer: null,
   };
 
@@ -69,14 +69,14 @@
     const r = 24;
     const circ = 2 * Math.PI * r;
     const offset = circ * (1 - pct);
-    return `<div class="progress-ring-wrap" role="img" aria-label="Beat progress: ${d} of ${t} done today">
+    return `<div class="progress-ring-wrap" role="img" aria-label="Top ${t} cleared: ${d} of ${t} shops completed today">
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <circle cx="30" cy="30" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="6"/>
-        <circle cx="30" cy="30" r="${r}" fill="none" stroke="#166534" stroke-width="6"
+        <circle cx="30" cy="30" r="${r}" fill="none" stroke="var(--kp-hairline)" stroke-width="5"/>
+        <circle cx="30" cy="30" r="${r}" fill="none" stroke="var(--kp-olive)" stroke-width="5"
           stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
           transform="rotate(-90 30 30)"/>
       </svg>
-      <span class="progress-ring-label">${d}/${t}</span>
+      <span class="progress-ring-label tabular">${d}/${t}</span>
     </div>`;
   }
 
@@ -574,50 +574,56 @@
 
     const outboxCodes = new Set(getOutbox().filter((x) => x.bdm_code === data.bdm.bdm_code).map((x) => x.outlet_code));
 
+    const maxScore = Math.max(1, ...data.outlets.map((x) => Number(x.priority_score || 0)));
     const cards = data.outlets
       .map((o) => {
-        const [bTxt, bCls] = bucketLabel(o.score_bucket);
+        const [bTxt, bCls] = kpBucketBadge(o.score_bucket);
+        const stripe =
+          o.score_bucket === "sharp_drop" || o.score_bucket === "missed_last_month"
+            ? "stripe-brick"
+            : o.score_bucket === "mild_drop" || o.score_bucket === "volatile_or_sliding" || o.score_bucket === "lapsed_2m_plus"
+              ? "stripe-ochre"
+              : o.score_bucket === "steady_active"
+                ? "stripe-olive"
+                : "stripe-muted";
         const queued = outboxCodes.has(o.outlet_code);
         let statusCls = "";
         let statusPill = "";
         if (queued) {
-          statusCls = "status-revisit";
-          statusPill = `<span class="pill pill-amber">Queued offline</span>`;
+          statusPill = `<span class="kp-badge kp-badge-ochre">Queued offline</span>`;
         } else if (o.today_status === "Done") {
-          statusCls = "status-done";
-          statusPill = `<span class="pill pill-green">Done today</span>`;
+          statusCls = "is-done";
+          statusPill = `<span class="kp-badge kp-badge-olive">Done today</span>`;
         } else if (o.today_status === "Revisit") {
-          statusCls = "status-revisit";
-          statusPill = `<span class="pill pill-amber">Revisit</span>`;
+          statusPill = `<span class="kp-badge kp-badge-ochre">Revisit</span>`;
         }
         const selectedCls = state.selectedOutletCode === o.outlet_code ? "selected" : "";
-        const pairHtml = o.pair_display_note ? `<div class="pair-note">⚠ ${esc(o.pair_display_note)}</div>` : "";
-        const noGpsPill = o.coords_flag !== "valid" ? `<span class="pill pill-slate">No GPS</span>` : "";
+        const barPct = Math.round((Number(o.priority_score || 0) / maxScore) * 100);
+        const pairHtml = o.pair_display_note ? `<span class="kp-badge kp-badge-ochre">Shared listing</span>` : "";
+        const noGpsPill = o.coords_flag !== "valid" ? `<span class="kp-badge kp-badge-tint">No GPS</span>` : "";
         return `
-          <button class="beat-card ${statusCls} ${selectedCls}" data-outlet="${esc(o.outlet_code)}" type="button">
-            <div class="card-top">
-              <p class="outlet-title">#${o.rank_in_bdm} · ${esc(o.outlet_name)}</p>
-              <span class="score-num">${Number(o.priority_score).toFixed(1)}</span>
+          <button class="kp-beat-row ${stripe} ${statusCls} ${selectedCls}" data-outlet="${esc(o.outlet_code)}" type="button">
+            <div class="kp-br-top">
+              <p class="kp-br-name"><span class="kp-br-rank">#${o.rank_in_bdm}</span>${esc(o.outlet_name)}</p>
+              <span class="kp-br-score"><span class="kp-score-bar" aria-hidden="true"><span class="kp-score-fill" style="width:${barPct}%;"></span></span>${Number(o.priority_score).toFixed(1)}</span>
             </div>
-            <div class="tag-row">
-              <span class="pill pill-slate">${esc(o.outlet_code)}</span>
-              <span class="pill pill-blue">${esc(o.type)}</span>
-              <span class="pill ${bCls}">${esc(bTxt)}</span>
-              ${statusPill}${noGpsPill}
+            <p class="kp-br-reason">${esc(o.counter_reason)}</p>
+            <div class="kp-br-foot">
+              <span class="kp-badge ${bCls}">${esc(bTxt)}</span>
+              <span class="kp-badge kp-badge-tint">${esc(o.outlet_code)}</span>
+              ${statusPill}${pairHtml}${noGpsPill}
             </div>
-            <p class="reason">${esc(o.counter_reason)}</p>
-            ${pairHtml}
           </button>`;
       })
       .join("");
 
     const cacheBanner = fromCache
-      ? `<div class="banner banner-amber"><strong>Offline mode:</strong> showing your last cached beat. Visits save locally and sync later.</div>`
+      ? `<div class="banner banner-amber"><strong>Offline:</strong> showing last saved beat. Visits stay queued on this device.</div>`
       : "";
 
     const toggleBtn = !data.include_all
-      ? `<button id="btn-show-all" class="btn btn-secondary mt-8" type="button">Show all ${data.total_in_territory} outlets</button>`
-      : `<button id="btn-show-top" class="btn btn-secondary mt-8" type="button">Back to Top 7</button>`;
+      ? `<button id="btn-show-all" class="kp-btn-quiet mt-12" style="width:100%;" type="button">Show all ${data.total_in_territory} outlets</button>`
+      : `<button id="btn-show-top" class="kp-btn-quiet mt-12" style="width:100%;" type="button">Back to Top 7</button>`;
 
     const tally = data.day_tally || {
       date: deviceDateISO(),
@@ -628,23 +634,25 @@
     };
     const prog = data.beat_progress || { done_distinct: tally.done, target: Math.min(7, data.total_in_territory || 7) };
     const tallyHtml = `
-      <div class="tally-strip" id="day-tally" role="region" aria-label="Today's tally">
-        <div class="tally-top-flex">
-          ${renderProgressRing(prog.done_distinct, prog.target)}
-          <div class="tally-grid">
-            <div class="tally-cell"><span class="tally-val">${tally.done}</span><span class="tally-lbl">Done</span></div>
-            <div class="tally-cell"><span class="tally-val">${tally.attempts}</span><span class="tally-lbl">Attempts</span></div>
-            <div class="tally-cell"><span class="tally-val">${esc(inrShort(tally.collected_rs))}</span><span class="tally-lbl">Collected</span></div>
-            <div class="tally-cell"><span class="tally-val">${tally.next_order_units}</span><span class="tally-lbl">Order units</span></div>
+      <div class="kp-beat-summary" id="day-tally" role="region" aria-label="Beat progress and saved visits tally">
+        <div class="kp-beat-top">
+          <div class="kp-ring-col">
+            ${renderProgressRing(prog.done_distinct, prog.target)}
+            <span class="kp-ring-caption">Top ${prog.target} cleared</span>
+          </div>
+          <div class="kp-tally-col">
+            <p class="kp-tally-title">Saved today (all visits)</p>
+            <div class="kp-tally-mini">
+              <span class="kp-tm-item"><span>Completed</span><strong>${tally.done}</strong></span>
+              <span class="kp-tm-item"><span>Attempts</span><strong>${tally.attempts}</strong></span>
+              <span class="kp-tm-item"><span>Collected</span><strong>${esc(inrShort(tally.collected_rs))}</strong></span>
+              <span class="kp-tm-item"><span>Order units</span><strong>${tally.next_order_units}</strong></span>
+            </div>
           </div>
         </div>
-        <p class="tally-note" style="margin:6px 0 0;">Counts visits saved today (${esc(tally.date)}, this device's date).</p>
-        <div class="tally-live-row">
+        <div class="kp-beat-meta-row">
           <span id="beat-stream-status" class="tally-stream-note ${state.sseConnected ? "ok" : "warn"}" role="status" aria-live="polite">${esc(state.sseLabel)}</span>
-          <span style="display:flex;gap:6px;flex-wrap:wrap;">
-            <a href="/live" class="nav-pill" style="font-size:13px;padding:6px 12px;">Live Board</a>
-            <a href="/analytics" class="nav-pill" style="font-size:13px;padding:6px 12px;">Analytics</a>
-          </span>
+          <span>Device date: ${esc(tally.date)}</span>
         </div>
       </div>`;
 
@@ -656,24 +664,22 @@
     ]
       .map(
         ([k, lbl]) =>
-          `<button type="button" class="chip ${state.beatFilter === k ? "active" : ""}" data-beat-filter="${k}">${lbl}</button>`
+          `<button type="button" class="kp-seg-btn ${state.beatFilter === k ? "active" : ""}" data-beat-filter="${k}">${lbl}</button>`
       )
       .join("");
 
     const fuList = data.follow_ups_due || [];
     const fuHtml = fuList.length
-      ? `<div class="banner banner-amber" id="follow-ups-due" role="region" aria-label="Follow-ups due">
-           <strong>Follow-ups due (${fuList.length}):</strong>
-           <div class="mt-8" style="display:flex;flex-direction:column;gap:6px;">
-             ${fuList
-               .map(
-                 (f) => `<button type="button" class="nearby-card" data-followup-outlet="${esc(f.outlet_code)}">
-                   <span><strong>${esc(f.outlet_name)}</strong> (${esc(f.outlet_code)})<br><span class="muted">${esc(f.promise_text)}</span></span>
-                   <span class="pill pill-amber">${esc(f.status)}</span>
-                 </button>`
-               )
-               .join("")}
-           </div>
+      ? `<div class="kp-fu-box" id="follow-ups-due" role="region" aria-label="Follow-ups due">
+           <div class="kp-fu-head">Follow-ups due (${fuList.length}) — tap to review</div>
+           ${fuList
+             .map(
+               (f) => `<button type="button" class="kp-fu-row" data-followup-outlet="${esc(f.outlet_code)}">
+                 <span><strong>${esc(f.outlet_name)}</strong> (${esc(f.outlet_code)})<br><span style="color:var(--kp-muted);font-size:12px;">${esc(f.promise_text)}</span></span>
+                 <span class="kp-badge kp-badge-ochre">${esc(f.status)}</span>
+               </button>`
+             )
+             .join("")}
          </div>`
       : "";
 
@@ -681,11 +687,13 @@
       ${cacheBanner}
       ${fuHtml}
       ${tallyHtml}
-      <div class="card" style="padding:10px;">
-        <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
-        <div class="chips mt-8" role="group" aria-label="Filter beat outlets">${filterChips}</div>
-      </div>
-      ${cards || `<div class="card"><p class="muted">No outlets matched your filter/search.</p></div>`}
+      <input id="beat-search" class="search-input" type="search" aria-label="Search outlets by name, code, or type" placeholder="Search name, code, or type" value="${esc(state.searchQuery)}">
+      <div class="kp-seg" role="group" aria-label="Filter beat outlets">${filterChips}</div>
+      ${
+        cards
+          ? `<div class="kp-beat-list">${cards}</div>`
+          : `<div class="kp-sheet mt-12"><div class="kp-sec"><p style="margin:0;color:var(--kp-muted);font-size:14px;">No outlets match this filter or search.</p></div></div>`
+      }
       ${toggleBtn}
     `;
 
@@ -1675,7 +1683,7 @@
     try {
       const es = new EventSource("/api/events");
       state.sse = es;
-      es.addEventListener("connected", () => updateStreamUi(true, "Live connected (SSE)"));
+      es.addEventListener("connected", () => updateStreamUi(true, "Live updates on"));
       es.addEventListener("visit_saved", (ev) => {
         try {
           const data = JSON.parse(ev.data || "{}");
@@ -1687,7 +1695,7 @@
           if (state.bdmCode) loadBeat(state.bdmCode, state.includeAll, state.searchQuery, true);
         }
       });
-      es.onerror = () => updateStreamUi(false, "Stream dropped — polling every 5s");
+      es.onerror = () => updateStreamUi(false, "Reconnecting — refreshing every 5s");
       window.addEventListener("beforeunload", () => {
         try {
           if (state.sse) state.sse.close();
