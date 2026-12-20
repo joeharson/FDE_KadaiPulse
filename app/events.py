@@ -17,6 +17,8 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
+from app.config import BUSINESS_TZ
+
 
 class EventBroadcaster:
     def __init__(self, max_queue_size: int = 100) -> None:
@@ -153,7 +155,7 @@ class DemoReplayController:
                 ev = dict(sample)
                 now = datetime.now(timezone.utc)
                 ev["saved_at"] = now.isoformat()
-                ev["visit_date"] = now.astimezone().strftime("%Y-%m-%d")
+                ev["visit_date"] = now.astimezone(BUSINESS_TZ).strftime("%Y-%m-%d")
                 self._broadcaster.publish("visit_saved", ev)
                 self.emitted += 1
                 await asyncio.sleep(self._interval_s)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -23,3 +24,13 @@ GPS_MAX_ACCURACY_M = 100.0
 NEIGHBOUR_RADIUS_M = 50.0
 # Post-save "Nearby next" suggestion radius using stored outlet coordinates only
 NEARBY_NEXT_RADIUS_M = 1500.0
+
+# Business day = India Standard Time (fixed UTC+05:30, no DST). All "today" logic
+# (visit_date, day tally, Live Board) uses this clock, never the server's or the
+# phone's local timezone, so a UTC host (e.g. Render) and an IST phone agree.
+BUSINESS_TZ = timezone(timedelta(hours=5, minutes=30), "IST")
+
+
+def business_today() -> str:
+    """Today's date (YYYY-MM-DD) on the business clock."""
+    return datetime.now(BUSINESS_TZ).strftime("%Y-%m-%d")

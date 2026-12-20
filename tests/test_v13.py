@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import CLEAN_DIR, NEARBY_NEXT_RADIUS_M
 from app.db import seed_db
 from app.events import DemoReplayController, EventBroadcaster
+from app.config import BUSINESS_TZ
 from app.main import create_app
 
 
@@ -103,7 +104,7 @@ def test_analytics_2_invariants_filters_and_csv(tmp_path: Path) -> None:
 
 def test_bdm_features_followups_talktrack_nearby_recap(tmp_path: Path) -> None:
     app = _make_app(tmp_path, "bdmf.db")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     today = now.strftime("%Y-%m-%d")
 
     with TestClient(app) as tc:

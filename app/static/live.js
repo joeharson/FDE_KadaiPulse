@@ -25,8 +25,12 @@
   const elFeed = document.getElementById("live-feed");
 
   function deviceDateISO() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    // Business day is India time (IST), independent of the phone's timezone.
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    } catch (e) {
+      return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    }
   }
 
   function esc(s) {
@@ -48,7 +52,7 @@
   function fmtTime(iso) {
     try {
       const d = new Date(iso);
-      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      return d.toLocaleTimeString([], { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" });
     } catch {
       return String(iso || "");
     }
@@ -84,7 +88,7 @@
     elDateBadge.textContent = dateStr;
     elNote.textContent = demoEvents.length
       ? `Counts show ${realVisits.length} real DB visit(s) saved today (${dateStr}); DEMO sample rows excluded.`
-      : `Counts visits saved today (${dateStr}, this device's date).`;
+      : `Counts visits saved today (${dateStr}, India time).`;
     elCounts.innerHTML = `
       <div class="tally-cell"><span class="tally-val">${c.total}</span><span class="tally-lbl">Total</span></div>
       <div class="tally-cell"><span class="tally-val">${c.verified}</span><span class="tally-lbl">Verified</span></div>
