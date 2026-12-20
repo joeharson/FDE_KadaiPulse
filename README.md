@@ -2,6 +2,8 @@
 
 A responsive mobile-first web app (**v1.4 — KadaiPulse**) for Tamil Nadu iPhone field sales reps (BDMs). Before a rep steps up to a shop counter, it tells them **which 7 shops matter today, why, what follow-ups are due, and what to say** — then captures a quick, honest check-in, offers a local WhatsApp recap & nearby next stops, streams live updates to a read-only Live Board, and powers a read-only inline SVG Insights console.
 
+**Live demo:** https://fde-kadaipulse.onrender.com/ *(Render free tier — see note below for cold-start and ephemeral-disk behavior.)*
+
 ---
 
 ## How to Run
@@ -34,6 +36,7 @@ python run.py
 
 ### Hosted demo note (Render free tier)
 
+- **Live demo URL:** https://fde-kadaipulse.onrender.com/ *(also `/live` for Live Board and `/analytics` for Insights).*
 - The hosted link is a convenience copy. The reliable way to run the project is `python run.py` (see above).
 - Render's free tier spins a service down after 15 minutes without traffic and takes about a minute to wake it. It also has no persistent disk, so visits saved in the app are reset whenever the instance restarts. Historical data is rebuilt from `data/raw/` on every start.
 - "Today" is India time (IST) everywhere (server, browser, Live Board), so a host in another timezone behaves like a phone in Tamil Nadu.

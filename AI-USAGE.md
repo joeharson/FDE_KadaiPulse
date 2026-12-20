@@ -3,7 +3,7 @@
 ## Tools Used
 
 - **Google Antigravity** (agentic IDE coding assistant) — primary assistant used across data profiling, cleaning, scoring, app development (`v1.0`–`v1.4`), automated tests, browser QA, Render config, and documentation.
-- **Claude (Anthropic)** — used for the India-time (`IST`) business-clock fix and repository cleanup (`6e9c7bd`, `bbc121e` on `main`).
+- **Claude (Anthropic)** — used for structured instructions/prompts, content optimization, analysis/review, and for the India-time (`IST`) business-clock fix and repository cleanup (`6e9c7bd`, `bbc121e` on `main`).
 
 ## What I Had Them Do
 
@@ -15,6 +15,9 @@
 - **Documentation (`docs/`, `CLEANING-REPORT.md`, `DEMO-SCRIPT.md`, `README.md`):** Drafted problem framing, EDA, insights, decision records, design tokens, and handoff docs grounded in script outputs; recorded real mistakes in `docs/ai-notes.md`.
 
 ### Claude (Anthropic)
+- **Instructions and prompts:** Helped break down the task requirements into clear, phased instructions, review checklists, and acceptance criteria used to guide the build.
+- **Analysis and review:** Helped review intermediate outputs, challenge assumptions, verify data findings/trade-offs, and spot gaps between phases.
+- **Content optimization:** Helped tighten and polish written content (wording, plain-language labels, structure, and documentation clarity) for non-technical reviewers.
 - **Timezone fix and repo cleanup (`6e9c7bd`, `bbc121e`):** Identified and patched the UTC-vs-IST `"today"` mismatch for cloud hosting (`BUSINESS_TZ` / `business_today()` in `app/config.py`, `Intl.DateTimeFormat` with `Asia/Kolkata` in `app.js` and `live.js`, `tests/test_timezone.py`) and removed duplicate root CSVs and bulky QA PNGs (retaining 11 representative frames in `docs/screenshots/` and 5 JSON reports in `docs/qa/`).
 
 ## One Place the AI Was Wrong
