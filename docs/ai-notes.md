@@ -271,9 +271,7 @@
 - **How it was caught:** Running the explicit Python chart-pair contrast script on `tokens.css`.
 - **Fix:** Documented honestly in the report; stacked bars use a **2px gap**, visible legend, and hover/focus tooltips so segments are never distinguished by hue alone.
 
-
-
-
-
-
-
+### 47. The hosted app used the server's clock for "today" (found only after deploying)
+- **What happened:** The app computed `visit_date` with server-local time (`saved.astimezone()`, `datetime.now()`), while the browser sent its own local date. All tests passed because they ran on a Windows machine set to IST. On Render (UTC) the two dates disagreed between 00:00 and 05:30 IST, so the day tally stayed at 0, the Live Board stayed empty, and Done/Revisit badges (same date logic) did not appear.
+- **How it was caught:** User report from the live site (0/7 always, no live updates). Reproduced locally by saving the same visit under `TZ=UTC` and `TZ=Asia/Kolkata`: 0 attempts counted vs 1.
+- **Fix:** One business clock (IST, fixed UTC+05:30) in `app/config.py`, used by the server (`business_today()`, `astimezone(BUSINESS_TZ)`) and by the browser (`Intl.DateTimeFormat` with `Asia/Kolkata`). Added `tests/test_timezone.py` (fails on the old logic under UTC and America/Los_Angeles, passes now) and updated four older test files that assumed the host-local date. Full suite: 45 passed under UTC, America/Los_Angeles, Asia/Kolkata and Pacific/Auckland.

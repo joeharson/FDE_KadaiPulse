@@ -20,6 +20,8 @@ from app.analytics import AnalyticsStore
 from app.checkin import evaluate_checkin, haversine_m, is_outlet_inherently_ambiguous
 from app.checklists import MAX_CHECKLIST_ITEMS, get_checklist_for_type
 from app.config import (
+    BUSINESS_TZ,
+    business_today,
     CLEAN_DIR,
     DB_PATH,
     DEFAULT_AS_OF_DATE,
@@ -376,7 +378,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
     def list_bdms() -> dict[str, Any]:
         conn = db()
         try:
-            today = datetime.now().strftime("%Y-%m-%d")
+            today = business_today()
             aod = get_as_of(conn)
             rows = conn.execute("SELECT * FROM bdms ORDER BY bdm_code").fetchall()
             out = []
@@ -424,7 +426,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 raise HTTPException(status_code=404, detail=f"Unknown BDM code: {bdm_code}")
 
             aod = get_as_of(conn)
-            today = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
+            today = date.strip() if date.strip() else business_today()
 
             # Today's visits for Done/Revisit badges + day tally strip
             v_today = conn.execute(
@@ -744,7 +746,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                     })
 
             # Saved visits today for this outlet
-            today = datetime.now().strftime("%Y-%m-%d")
+            today = business_today()
             today_visits = [
                 dict(r)
                 for r in conn.execute(
@@ -897,7 +899,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 )
 
             aod = get_as_of(conn)
-            visit_date = saved.astimezone().strftime("%Y-%m-%d")
+            visit_date = saved.astimezone(BUSINESS_TZ).strftime("%Y-%m-%d")
             now_iso = datetime.now(timezone.utc).isoformat()
             checklist_str = json.dumps(payload.checklist, ensure_ascii=False)
 
@@ -1015,7 +1017,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
                 raise HTTPException(status_code=404, detail=f"Unknown outlet code: {outlet_code}")
             o = dict(row)
             bc = bdm_code.strip() or o["assigned_bdm_code"]
-            today = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
+            today = date.strip() if date.strip() else business_today()
             return _compute_nearby_next(conn, o, bc, today, limit=3)
         finally:
             conn.close()
@@ -1042,7 +1044,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
         conn = db()
         try:
             aod = get_as_of(conn)
-            target_date = date.strip() if date.strip() else datetime.now().strftime("%Y-%m-%d")
+            target_date = date.strip() if date.strip() else business_today()
             bdm_rows = conn.execute(
                 "SELECT bdm_code, bdm_name, territory FROM bdms ORDER BY bdm_code"
             ).fetchall()
@@ -1222,7 +1224,7 @@ def create_app(db_path: Path = DB_PATH, as_of_date: str = DEFAULT_AS_OF_DATE) ->
     def today_visits(bdm_code: str) -> dict[str, Any]:
         conn = db()
         try:
-            today = datetime.now().strftime("%Y-%m-%d")
+            today = business_today()
             rows = conn.execute(
                 """SELECT v.*, o.outlet_name FROM new_visits v
                    JOIN outlets o ON o.outlet_code = v.outlet_code

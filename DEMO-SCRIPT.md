@@ -31,7 +31,7 @@
 - **Screen:** App at `http://127.0.0.1:8000`.
 - **Clicks:**
   1. On the Welcome screen (`/`), tap **`Open BDM002's beat`** (or pick **`Prakash M · BDM002 · Madurai`** below).
-  2. Point briefly at the **`0/7 Top 7 cleared`** ring, the separate **`Saved today (all visits)`** tally (`Live updates on` + device date), and the segmented filter (`All / Slipping / Revisit / Duplicates`).
+  2. Point briefly at the **`0/7 Top 7 cleared`** ring, the separate **`Saved today (all visits)`** tally (`Live updates on` + India date (IST)), and the segmented filter (`All / Slipping / Revisit / Duplicates`).
   3. Type **`OA0812`** into the search box (`Search name, code, or type`) — `OA0812` is rank **`#13`**, outside the default Top 7.
 - **Point to on screen:**
   - `#13 · Meenakshi Traders - Branch`, score **`8.8`**, pill `Steady`, `Mobile Specialist`.

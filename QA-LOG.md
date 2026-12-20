@@ -11,7 +11,7 @@
 
 - **Browser QA (`python scripts/qa_browser.py`):** **36 PASS, 0 FAIL**, `console_errors = 0`, `exceptions = 0`, **0 horizontal overflows** (`scrollWidth == 360` across every screenshot).
 - **Automated unit / API / regression suite (`pytest -v`):** **19 passed, 0 failed** (2 harmless Starlette `httpx` deprecation warnings).
-- **Screenshots:** Saved in `qa_screenshots/` (18 PNGs + `qa_report.json`).
+- **Screenshots:** Originally saved in `qa_screenshots/` (18 PNGs + `qa_report.json`). The PNGs are no longer committed; the JSON report is in `docs/qa/`.
 - **Docker:** **`Dockerfile` is untested** — `docker` is not installed on this machine (`shutil.which('docker') == None`).
 - **Fresh-export clean-venv startup timing:**
   - Export method: `git archive --format=zip HEAD` (note: `git clone .` hit a Windows sandbox `msys-2.0.dll` `sh.exe` error `0xC0000022`).

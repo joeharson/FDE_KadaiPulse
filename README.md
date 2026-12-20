@@ -16,7 +16,7 @@ python run.py
 
 - **Open in browser:**
   - `http://127.0.0.1:8000` — **BDM Counter App** (Welcome screen with `"Open BDM002's beat"` and live data points; phone `<=599 px` bottom icon tabs + full-screen brief sheet; tablet portrait `600–899 px` bottom tabs + right brief drawer; `>=900 px` header tabs + two-pane layout; `>=1800 px` brief splits into main + side columns; Sand/Ink/Silver/Mist light + dark theme via `app/static/tokens.css`; `manifest.json` + `icon.svg`, no service worker).
-  - `http://127.0.0.1:8000/live` — **Live Board** (**read-only, no login**; device-date visits over single-process SSE with 5s polling fallback + in-memory **DEMO replay**).
+  - `http://127.0.0.1:8000/live` — **Live Board** (**read-only, no login**; India-time (IST) visits over single-process SSE with 5s polling fallback + in-memory **DEMO replay**).
   - `http://127.0.0.1:8000/analytics` — **Analytics 2.0 / Insights** (**read-only, no login**; inline SVG tabs: `Overview`, `Outlets`, `BDMs`, `Quality`, URL-hash global filters, `"Table view"` toggles, CSV export, coaching context).
 - **Optional flags:**
   - `--as-of-date YYYY-MM-DD` (default `2026-07-31`; also via `AS_OF_DATE` env var) — automatically rebuilds feature scores and re-seeds reference tables whenever the date changes (preserves `new_visits`); shown in the top-right header badge.
@@ -32,10 +32,16 @@ python run.py
 
 ---
 
+### Hosted demo note (Render free tier)
+
+- The hosted link is a convenience copy. The reliable way to run the project is `python run.py` (see above).
+- Render's free tier spins a service down after 15 minutes without traffic and takes about a minute to wake it. It also has no persistent disk, so visits saved in the app are reset whenever the instance restarts. Historical data is rebuilt from `data/raw/` on every start.
+- "Today" is India time (IST) everywhere (server, browser, Live Board), so a host in another timezone behaves like a phone in Tamil Nadu.
+
 ## Tested
 
-- **Automated tests (`pytest -q`):** **40 passed, 0 failed** on **Python 3.12.4** (`5.29s`) and **Python 3.11.9** (`5.38s`) — covers all 38 `v1.0–v1.3` tests plus 2 `v1.4` tests (`tests/test_v14.py`: zero terracotta hexes, `tokens.css` linked, `manifest.json` `#4D4A42`/`#F5F5F5`, 799-row ranking SHA-256 unchanged `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`, `OA0758` display-only rebound wording, `total_beat_value_6m == 2000369000`, and Analytics invariants unchanged). *(2 harmless Starlette deprecation warnings on Python 3.12.)*
-- **v1.4 light + dark 7-viewport QA & rendered-DOM contrast audit (`scripts/qa_v14_final.py`):** **154/154 views passed** across `360×640`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1920×1080`, and `2560×1440` in **both light & dark themes** (**154 PNG screenshots** in `qa_v14_screenshots/`):
+- **Automated tests (`pytest -q`):** **45 passed, 0 failed** (re-run on **Python 3.12.3** under `TZ=UTC`, `America/Los_Angeles`, `Asia/Kolkata` and `Pacific/Auckland` after the India-time fix; the earlier 40-test run passed on **Python 3.12.4** and **3.11.9**) — covers all 38 `v1.0–v1.3` tests plus 2 `v1.4` tests (`tests/test_v14.py`: zero terracotta hexes, `tokens.css` linked, `manifest.json` `#4D4A42`/`#F5F5F5`, 799-row ranking SHA-256 unchanged `81d761a4e030a6ede2bd28cbe58b9b3c724bea189ce01f7ebda84501205e0935`, `OA0758` display-only rebound wording, `total_beat_value_6m == 2000369000`, and Analytics invariants unchanged) plus 5 timezone tests (`tests/test_timezone.py`: the business day is India time whatever the server or phone clock is). *(2 harmless Starlette deprecation warnings on Python 3.12.)*
+- **v1.4 light + dark 7-viewport QA & rendered-DOM contrast audit (`scripts/qa_v14_final.py`):** **154/154 views passed** across `360×640`, `390×844`, `768×1024`, `1024×768`, `1366×768`, `1920×1080`, and `2560×1440` in **both light & dark themes** (the full PNG set is not committed to keep the repo small: 10 representative frames are in `docs/screenshots/`, the JSON reports are in `docs/qa/`):
   - **`0` horizontal overflows**, **`0` console errors**, **`0` uncaught exceptions**, **`0` touch tap targets `<48px`** (`360`, `390`, `768`), **`0` rendered-DOM contrast failures** (`<4.5:1` normal / `<3.0:1` large) across every visible text node on all 154 views!
   - **Scrollbars:** max `1` per view; zero document scrollbars on two-pane beat/brief/check-in/saved views (`1024–2560 px`).
   - **Token contrast ratios (`docs/DESIGN.md`):** Light **14/14 PASS** (min `5.69:1`) · Dark **14/14 PASS** (min `7.00:1`). Hard rules verified (`#D4B37D` on mist `1.83:1` forbidden, `#C0C0C0` on mist `1.67:1` forbidden, `#2B2924` on `#D4B37D` `7.29:1` allowed, `#E3C99A` on `#4D4A42` `5.51:1` allowed).
@@ -51,7 +57,7 @@ python run.py
 
 **The problem in the business's terms:** Twelve field reps cover ~820 outlets across Tamil Nadu, yet active billing outlets fell **38.9%** from **457** (Feb 2026) to **279** (Jul 2026) while total revenue stayed roughly flat (**Rs 35.27 Cr → Rs 33.27 Cr**; **Rs 200.04 Cr** total over 6 months). Managers don't trust the current visit log — and reps log badly when logging only serves a manager's audit sheet and gives them nothing useful at the counter.
 
-**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) plus a **device-date day tally strip** (`Done`, `Attempts`, `Collected`, `Order units`) and one plain-language opening line per shop → open the Outlet Brief (any **carried-forward promise** from your last app-saved visit, owner, tap-to-call, credit terms, 6-month chart, and last old-log remark labelled `"from old log (not verified)"`) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** (promise follow-up chips live inside existing item 3 — still strictly 5 items) → save with **app-computed duration** (never typed) and tap straight into the next stop. On tablets (`600–1023 px`) and desktop (`>=1024 px`), the beat list stays visible beside the brief and checklist (`max-width: 1200 px`).
+**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) plus a **India-time (IST) day tally strip** (`Done`, `Attempts`, `Collected`, `Order units`) and one plain-language opening line per shop → open the Outlet Brief (any **carried-forward promise** from your last app-saved visit, owner, tap-to-call, credit terms, 6-month chart, and last old-log remark labelled `"from old log (not verified)"`) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** (promise follow-up chips live inside existing item 3 — still strictly 5 items) → save with **app-computed duration** (never typed) and tap straight into the next stop. On tablets (`600–1023 px`) and desktop (`>=1024 px`), the beat list stays visible beside the brief and checklist (`max-width: 1200 px`).
 
 **Options rejected:**
 - **Manager visit-audit dashboard:** Gives the BDM zero counter value; invites more bad data entry.
@@ -159,6 +165,6 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ## Key Docs & Repo Map
 
-- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + Analytics + KadaiPulse Sand/Ink/Silver/Mist HTML/CSS/JS (`/`, `/live`, `/analytics`, `tokens.css`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 40 pytest checks
-- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `qa_v11_screenshots/`, `qa_v12_screenshots/`, `qa_v13_screenshots/`, `qa_v14_screenshots/` — multi-viewport QA screenshots · `DEMO-SCRIPT.md` — 5-minute video guide
+- `run.py` — one-command runner · `app/` — FastAPI + SQLite + SSE + Analytics + KadaiPulse Sand/Ink/Silver/Mist HTML/CSS/JS (`/`, `/live`, `/analytics`, `tokens.css`) · `scripts/` — profiling, cleaning, scoring, backtest, browser QA · `tests/` — 45 pytest checks
+- `CLEANING-REPORT.md` — every cleaning rule and row count · `QA-LOG.md` — Phase 5 defects, fixes, screenshots · `docs/screenshots/` — representative screenshots · `docs/qa/` — QA JSON reports · `DEMO-SCRIPT.md` — 5-minute video guide
 - `docs/DESIGN.md` · `docs/PROBLEM-FRAMING.md` · `docs/EDA.md` · `docs/INSIGHTS.md` · `docs/DECISIONS.md` · `docs/PHASE3-DESIGN.md` · `docs/ai-notes.md`
