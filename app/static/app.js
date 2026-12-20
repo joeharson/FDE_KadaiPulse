@@ -207,11 +207,12 @@
   }
 
   function deviceDateISO() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    // Business day is India time (IST), independent of the phone's timezone.
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    } catch (e) {
+      return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    }
   }
 
   function uuid() {
@@ -691,7 +692,7 @@
         </div>
         <div class="kp-beat-meta-row">
           <span id="beat-stream-status" class="tally-stream-note ${state.sseConnected ? "ok" : "warn"}" role="status" aria-live="polite">${esc(state.sseLabel)}</span>
-          <span>Device date: ${esc(tally.date)}</span>
+          <span>India date: ${esc(tally.date)}</span>
         </div>
       </div>`;
 

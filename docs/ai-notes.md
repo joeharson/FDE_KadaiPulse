@@ -271,9 +271,12 @@
 - **How it was caught:** Running the explicit Python chart-pair contrast script on `tokens.css`.
 - **Fix:** Documented honestly in the report; stacked bars use a **2px gap**, visible legend, and hover/focus tooltips so segments are never distinguished by hue alone.
 
+### 47. The hosted app used the server's clock for "today" (found only after deploying)
+- **What happened:** The app computed `visit_date` with server-local time (`saved.astimezone()`, `datetime.now()`), while the browser sent its own local date. All tests passed because they ran on a Windows machine set to IST. On Render (UTC) the two dates disagreed between 00:00 and 05:30 IST, so the day tally stayed at 0, the Live Board stayed empty, and Done/Revisit badges (same date logic) did not appear.
+- **How it was caught:** User report from the live site (0/7 always, no live updates). Reproduced locally by saving the same visit under `TZ=UTC` and `TZ=Asia/Kolkata`: 0 attempts counted vs 1.
+- **Fix:** One business clock (IST, fixed UTC+05:30) in `app/config.py`, used by the server (`business_today()`, `astimezone(BUSINESS_TZ)`) and by the browser (`Intl.DateTimeFormat` with `Asia/Kolkata`). Added `tests/test_timezone.py` (fails on the old logic under UTC and America/Los_Angeles, passes now) and updated four older test files that assumed the host-local date. Full suite: 45 passed under UTC, America/Los_Angeles, Asia/Kolkata and Pacific/Auckland.
 
-
-
-
-
-
+### 48. Extra catches when integrating `kadaipulse-fix.bundle` into `deploy/render`
+- **What happened:** Auditing the uploaded bundle (`6e9c7bd` + `bbc121e`) before committing caught five small gaps: (a) `app/static/live.js` `fmtTime()` called `toLocaleTimeString()` without `timeZone: "Asia/Kolkata"`; (b) the `Intl.DateTimeFormat` fallback in `app.js`/`live.js` used local `getTimezoneOffset()` instead of pure UTC+05:30 ISO conversion; (c) `README.md` said `10 representative frames` while `docs/screenshots/` contained `11` PNGs; (d) `.gitignore` had a redundant `qa_v14_screenshots/*.png` line alongside `qa_v1*_screenshots/`; and (e) `tests/test_timezone.py`'s rollover check skipped entirely on Windows because `time.tzset` is POSIX-only.
+- **How it was caught:** Auditing `Select-String` across `app/static/` for date/time calls, listing `docs/screenshots/*.png`, inspecting merged `.gitignore`, and running `pytest -q` on Windows.
+- **Fix:** Pinned `fmtTime()` to `Asia/Kolkata`, simplified the fallback to `new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)`, updated `README.md` (`11` frames, `46` tests total with Windows `43 passed, 3 skipped` stated plainly), removed the duplicate `.gitignore` line, and added an OS-independent UTC-`Z` → IST rollover test in `tests/test_timezone.py`.

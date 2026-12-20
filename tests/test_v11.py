@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import CLEAN_DIR
 from app.db import seed_db
+from app.config import BUSINESS_TZ
 from app.main import create_app
 
 
@@ -90,7 +91,7 @@ def test_promise_carried_forward_lifecycle(tmp_path: Path) -> None:
     db_file = tmp_path / "promise.db"
     seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31", force_reseed=True)
     app = create_app(db_path=db_file, as_of_date="2026-07-31")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     t0 = (now - timedelta(minutes=5)).isoformat()
     t1 = now.isoformat()
 
@@ -154,7 +155,7 @@ def test_day_tally_api_and_ui_label(tmp_path: Path) -> None:
     db_file = tmp_path / "tally.db"
     seed_db(db_path=db_file, clean_dir=CLEAN_DIR, as_of_date="2026-07-31", force_reseed=True)
     app = create_app(db_path=db_file, as_of_date="2026-07-31")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     today_str = now.strftime("%Y-%m-%d")
     yesterday_str = (now - timedelta(days=1)).strftime("%Y-%m-%d")
 
@@ -203,7 +204,7 @@ def test_day_tally_api_and_ui_label(tmp_path: Path) -> None:
         }
 
     js = Path("app/static/app.js").read_text(encoding="utf-8")
-    assert "Device date:" in js
+    assert "India date:" in js
     assert "day-tally" in js
 
 

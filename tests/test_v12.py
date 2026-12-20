@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import CLEAN_DIR
 from app.db import seed_db
 from app.events import EventBroadcaster, format_sse
+from app.config import BUSINESS_TZ
 from app.main import create_app
 
 
@@ -46,7 +47,7 @@ def test_sse_broadcaster_and_format() -> None:
 
 def test_save_publishes_sse_event_and_live_board_filters(tmp_path: Path) -> None:
     app = _make_app(tmp_path, "live.db")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     today = now.strftime("%Y-%m-%d")
 
     captured: list[tuple[str, dict]] = []
@@ -156,7 +157,7 @@ def test_save_publishes_sse_event_and_live_board_filters(tmp_path: Path) -> None
 
 def test_analytics_endpoint_and_page(tmp_path: Path) -> None:
     app = _make_app(tmp_path, "analytics.db")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
 
     with TestClient(app) as tc:
         # Save one visit with promise chip "Done"
@@ -198,7 +199,7 @@ def test_analytics_endpoint_and_page(tmp_path: Path) -> None:
 
 def test_beat_filters_progress_and_rank_breakdown(tmp_path: Path) -> None:
     app = _make_app(tmp_path, "filters.db")
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     today = now.strftime("%Y-%m-%d")
 
     with TestClient(app) as tc:

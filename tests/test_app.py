@@ -13,6 +13,7 @@ from app.checkin import evaluate_checkin, is_outlet_inherently_ambiguous
 from app.checklists import MAX_CHECKLIST_ITEMS, get_checklist_for_type
 from app.config import CLEAN_DIR, GPS_MAX_ACCURACY_M
 from app.db import get_conn, seed_db
+from app.config import BUSINESS_TZ
 from app.main import create_app
 
 
@@ -138,7 +139,7 @@ def test_api_messy_rows_briefs(client: TestClient) -> None:
 
 def test_api_visit_save_idempotency_declaration_and_revisit(client: TestClient) -> None:
     from datetime import datetime, timedelta
-    now = datetime.now().astimezone()
+    now = datetime.now(BUSINESS_TZ)
     t0 = (now - timedelta(minutes=8, seconds=30)).isoformat()
     t1 = now.isoformat()
     t2 = (now - timedelta(minutes=1)).isoformat()
