@@ -57,7 +57,7 @@ python run.py
 
 **The problem in the business's terms:** Twelve field reps cover ~820 outlets across Tamil Nadu, yet active billing outlets fell **38.9%** from **457** (Feb 2026) to **279** (Jul 2026) while total revenue stayed roughly flat (**Rs 35.27 Cr → Rs 33.27 Cr**; **Rs 200.04 Cr** total over 6 months). Managers don't trust the current visit log — and reps log badly when logging only serves a manager's audit sheet and gives them nothing useful at the counter.
 
-**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) plus a **India-time (IST) day tally strip** (`Done`, `Attempts`, `Collected`, `Order units`) and one plain-language opening line per shop → open the Outlet Brief (any **carried-forward promise** from your last app-saved visit, owner, tap-to-call, credit terms, 6-month chart, and last old-log remark labelled `"from old log (not verified)"`) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** (promise follow-up chips live inside existing item 3 — still strictly 5 items) → save with **app-computed duration** (never typed) and tap straight into the next stop. On tablets (`600–1023 px`) and desktop (`>=1024 px`), the beat list stays visible beside the brief and checklist (`max-width: 1200 px`).
+**Why this flow ("The Counter Conversation"):** It pays the BDM in the first 10 seconds *before* asking them to type anything: pick your name → see your **Top 7** shops (matching the historical median of **7 visits per BDM-day**) plus an **India-time (IST) day tally strip** (`Done`, `Attempts`, `Collected`, `Order units`) and one plain-language opening line per shop → open the Outlet Brief (any **carried-forward promise** from your last app-saved visit, owner, tap-to-call, credit terms, 6-month chart, and last old-log remark labelled `"from old log (not verified)"`) → run an honest GPS check-in and a **5-item checklist tailored to that shop type** (promise follow-up chips live inside existing item 3 — still strictly 5 items) → save with **app-computed duration** (never typed) and tap straight into the next stop. At `600–899 px` the brief opens in a right drawer; at `>=900 px` the beat list stays visible beside the brief and checklist (`max-width: 1440 px` container on desktop; 3-column brief split at `>=1800 px`).
 
 **Options rejected:**
 - **Manager visit-audit dashboard:** Gives the BDM zero counter value; invites more bad data entry.
@@ -72,7 +72,7 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 - **Raw files (zero rows dropped or merged):** `bdms.csv` (**12**), `outlets.csv` (**820**), `billing-monthly.csv` (**2,142**, incl. **41** zero-unit/zero-value rows), `visit-log.csv` (**5,904**).
 - **Visits don't track revenue (`rho ≈ 0`):** Across all 820 outlets, visit count vs 6-month value is **r = -0.0656 / rho = -0.0190** raw, and **r = -0.0227 / rho = +0.0315** excluding the 260 burst visits (billed 492 outlets: **r = -0.0562 / rho = -0.0474**). Example: `OA0708` (Karur, **Rs 2.18 Cr**) received **1** visit in 90 days; Rs 0 outlet `OA0717` received **21** non-burst visits.
 - **Duration is unreliable everywhere — not just on closed visits:** Visits marked `"shop closed"` or `"owner not available"` report `>=20 min` on **392 / 787 (49.8%)** non-blank rows — virtually identical to **all other visits (`2,142 / 4,306 = 49.7%`)**. Duration was excluded from scoring.
-- **260 off-territory burst visits:** **20** outlets received **exactly 13 visits** from an out-of-territory BDM (**260** of **286** off-territory visits = **90.9%**); **17 of 20** billed Rs 0 and **3** billed Rs 68,000. All 260 are kept in `visits_clean.csv` and **excluded from recency/effort features**. Excluding them makes Territory vs modal visiting BDM agree **819 / 819 (100%)**.
+- **260 off-territory burst visits:** **20** outlets received **exactly 13 visits** from an out-of-territory BDM (**260** of **286** off-territory visits = **90.9%**); **17 of 20** billed Rs 0 and **3** billed Rs 68,000. All 260 are kept in `data/clean/visits_clean.csv` and **excluded from recency/effort features**. Excluding them makes Territory vs modal visiting BDM agree **819 / 819 (100%)**.
 - **22 duplicate / nearby pairs (44 unique outlets — `location_ambiguous`):**
   - **20** exact `0.0 m` same-owner coordinate pairs (**40** outlets; 10 carry active billing on the `OA0798..OA0820` tail code).
   - **1** distinct nearby Erode pair (`OA0280` / `OA0620`, **45.3 m**, **2** outlets).
@@ -121,7 +121,9 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 
 ---
 
-## What I Left Out and Why
+## Left Out
+
+What I deliberately did not build, and why:
 
 | Left out | Why |
 |---|---|
@@ -148,6 +150,20 @@ All numbers come from `scripts/profile_raw.py`, `scripts/deep_dive.py`, `scripts
 - **Corrupt browser storage (`cc_outbox_visits` set to a non-array JSON object):** reloading still renders the app safely, though queueing a new offline visit requires clearing site storage.
 - **Optional analysis/QA scripts (`scripts/temporal_backtest.py`, `scripts/qa_browser.py`, `scripts/release_audit_browser.py`):** import `numpy`, `scikit-learn`, and `websockets`, which are intentionally omitted from `requirements.txt` because the web app and `pytest` do not need them.
 - **Startup error messages for port-in-use / unwritable DB path:** exit with standard uvicorn `Errno 10048` / Python `OSError` messages rather than custom wrappers.
+
+---
+
+## Next Steps
+
+With more time, I would prioritize these items grounded in the current codebase and limitations:
+
+1. **Authentication and HTTPS deployment:** Add login/role-based auth (right now `/`, `/live`, and `/analytics` have no password) and ensure HTTPS hosting so mobile browser geolocation works in the field instead of falling back to `unverifiable` over plain HTTP LAN URLs.
+2. **Persistent storage for hosted deployments:** On Render's free tier, `data/app.db` resets on restart/sleep (only `data/raw/` re-seeds). Attaching a persistent disk (via `APP_DB_PATH`) or moving `new_visits` to managed Postgres keeps field logs durable.
+3. **Missing-phone capture for 89 outlets:** Add an optional phone-update field outside the 5-item checklist so BDMs can fill in valid 10-digit numbers for the 57 blank and 32 `"0"` phone rows.
+4. **Finance review of duplicate / shared-pin pairs:** Export the 21 folded duplicate pairs (especially the 4 both-billed pairs) so Finance can confirm whether they are split billing accounts or duplicates to consolidate.
+5. **Multi-worker real-time updates:** `/api/events` SSE and the Live Board's in-memory DEMO replay currently require a single uvicorn worker; scaling past one worker needs shared pub/sub (e.g., Redis) or DB-backed polling.
+6. **Service worker for offline cold starts:** `localStorage` keeps drafts and queued visits across reloads on an already-loaded page, but a service worker is needed to load the app shell when already offline.
+7. **CI checks and Docker verification:** Run `pytest` automatically on every PR and verify the existing `Dockerfile` (untested here because Docker is not installed).
 
 ---
 
