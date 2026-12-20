@@ -5,6 +5,8 @@ __pycache__/
 venv/
 data/app.db
 data/app.db-*
+qa_screenshots/
+qa_v1*_screenshots/
 *.log
 AI-USAGE-FACTS.md
 .DS_Store
